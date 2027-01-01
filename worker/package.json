@@ -1,0 +1,14 @@
+{
+  "name": "dengkul-mentok-gp-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloudflare Worker + Durable Objects + R2 relay untuk Dengkul Mentok GP",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "wrangler": "^4.0.0"
+  }
+}

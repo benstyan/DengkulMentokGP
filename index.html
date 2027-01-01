@@ -1,0 +1,2891 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#120b07" />
+<meta name="description" content="Dengkul Mentok GP — balapan 3D sepeda anak-anak di jalanan kampung Indonesia." />
+<title>Dengkul Mentok GP — Fase 1</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23150c07'/%3E%3Ccircle cx='32' cy='28' r='14' fill='%23ff7a1a'/%3E%3Crect x='12' y='46' width='40' height='6' rx='3' fill='%23ffd166'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg-deep: #0b0705;
+    --bg-warm: #1c100a;
+    --amber: #ffb347;
+    --orange: #ff7a1a;
+    --gold: #ffd166;
+    --ink: #ffe9cf;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--bg-deep);
+    color: var(--ink);
+    overflow: hidden;
+    font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+  }
+
+  /* ---------- Viewport 3D ---------- */
+  #viewport {
+    position: fixed;
+    inset: 0;
+    display: block;
+  }
+  #viewport canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+
+  /* ---------- Loading screen ---------- */
+  #loading {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 24px;
+    text-align: center;
+    background:
+      radial-gradient(120% 90% at 50% 0%, #2a1409 0%, #150c07 45%, #080504 100%),
+      var(--bg-deep);
+    transition: opacity 0.7s ease, visibility 0.7s ease;
+    will-change: opacity;
+  }
+  #loading::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(0deg, rgba(255, 140, 50, 0.05) 1px, transparent 1px);
+    background-size: 100% 4px;
+    opacity: 0.5;
+    animation: scan 6s linear infinite;
+  }
+  @keyframes scan {
+    from { background-position-y: 0; }
+    to { background-position-y: 400px; }
+  }
+  #loading.is-hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .ls-badge {
+    font-size: 0.72rem;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: var(--amber);
+    opacity: 0.85;
+  }
+
+  .ls-title {
+    margin: 0;
+    font-size: clamp(2rem, 7.5vw, 4.4rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.02;
+    background: linear-gradient(95deg, #fff5e2 0%, var(--gold) 38%, var(--orange) 78%, #ff4d17 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 6px 26px rgba(255, 110, 30, 0.35));
+  }
+
+  .ls-sub {
+    margin: -6px 0 0;
+    font-size: clamp(0.8rem, 2.2vw, 1rem);
+    color: #d9b18c;
+    opacity: 0.9;
+    max-width: 46ch;
+  }
+
+  .ls-bar {
+    position: relative;
+    width: min(560px, 78vw);
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(255, 220, 180, 0.12);
+    border: 1px solid rgba(255, 180, 90, 0.22);
+    overflow: hidden;
+  }
+  .ls-bar-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #ff8a3d, var(--gold));
+    box-shadow: 0 0 18px rgba(255, 150, 50, 0.65);
+    transition: width 0.32s ease-out;
+  }
+
+  .ls-stage {
+    font-size: 0.86rem;
+    font-variant-numeric: tabular-nums;
+    color: #ffd9a8;
+    margin-top: -4px;
+    min-height: 1.2em;
+  }
+
+  .ls-tip {
+    position: relative;
+    margin-top: 6px;
+    max-width: 58ch;
+    font-size: 0.84rem;
+    line-height: 1.55;
+    font-style: italic;
+    color: #cda98a;
+    transition: opacity 0.35s ease;
+  }
+  .ls-tip.is-fading { opacity: 0; }
+
+  .ls-error {
+    margin-top: 8px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: rgba(255, 60, 40, 0.14);
+    border: 1px solid rgba(255, 90, 60, 0.4);
+    color: #ffb3a0;
+    font-size: 0.82rem;
+    max-width: 62ch;
+    display: none;
+  }
+  .ls-error.is-visible { display: block; }
+
+  /* ---------- Toolbar Fase 2 ---------- */
+  #toolbar {
+    position: fixed;
+    left: 12px;
+    bottom: 12px;
+    z-index: 21;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(14, 8, 5, 0.6);
+    border: 1px solid rgba(255, 180, 90, 0.22);
+    backdrop-filter: blur(7px);
+    -webkit-backdrop-filter: blur(7px);
+    font-size: 11.5px;
+    color: #ffd9a8;
+    opacity: 0;
+    transition: opacity 0.5s ease;
+    user-select: none;
+  }
+  #toolbar.is-visible { opacity: 1; }
+  .tb-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .tb-label {
+    min-width: 52px;
+    color: #b98f68;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .tb-btn {
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 180, 90, 0.28);
+    background: rgba(255, 180, 90, 0.08);
+    color: #ffe9cf;
+    font: inherit;
+    font-size: 11.5px;
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease, transform 0.1s ease;
+  }
+  .tb-btn:hover { background: rgba(255, 180, 90, 0.2); border-color: rgba(255, 180, 90, 0.55); }
+  .tb-btn:active { transform: translateY(1px); }
+  .tb-btn.is-active {
+    background: linear-gradient(180deg, rgba(255, 160, 60, 0.9), rgba(255, 110, 20, 0.8));
+    border-color: rgba(255, 210, 140, 0.8);
+    color: #1a0d05;
+    font-weight: 600;
+  }
+  #tb-hour {
+    width: 132px;
+    accent-color: #ff8a3d;
+    cursor: pointer;
+  }
+  #tb-hour-label {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 11px;
+    color: #ffd9a8;
+    min-width: 4ch;
+  }
+  #tb-hotspots {
+    display: none;
+  }
+  #tb-hotspots.is-visible {
+    display: flex;
+  }
+  #tb-status {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 10.5px;
+    color: #c9a279;
+    max-width: 46ch;
+    line-height: 1.4;
+  }
+
+  /* ---------- HUD ---------- */
+  #hud {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 20;
+    padding: 10px 13px;
+    border-radius: 12px;
+    background: rgba(14, 8, 5, 0.58);
+    border: 1px solid rgba(255, 180, 90, 0.24);
+    backdrop-filter: blur(7px);
+    -webkit-backdrop-filter: blur(7px);
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 11.5px;
+    line-height: 1.65;
+    color: #ffd9a8;
+    opacity: 0;
+    transition: opacity 0.6s ease 0.25s;
+    pointer-events: none;
+    user-select: none;
+    white-space: nowrap;
+  }
+  #hud.is-visible { opacity: 1; }
+  #hud .row { display: flex; justify-content: space-between; gap: 14px; }
+  #hud .k { color: #b98f68; }
+  #hud .v { color: #ffe9cf; font-variant-numeric: tabular-nums; }
+  #hud .v.bad { color: #ff8d70; }
+  #hud .v.good { color: #9be08a; }
+  #hud .sep { height: 1px; background: rgba(255, 180, 90, 0.16); margin: 5px 0; }
+
+  /* ---------- FASE 8: HUD GAMEPLAY ---------- */
+  #speedlines {
+    position: fixed; inset: 0; z-index: 8; pointer-events: none; opacity: 0;
+    transition: opacity 0.12s linear;
+    background:
+      radial-gradient(ellipse at 50% 50%, rgba(255,255,255,0) 42%, rgba(255,255,255,0.0) 50%, rgba(255,255,255,0.16) 78%, rgba(255,255,255,0.05) 100%),
+      repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,0) 0deg 4deg, rgba(255,255,255,0.10) 4deg 4.5deg);
+    mask-image: radial-gradient(ellipse at 50% 50%, transparent 38%, black 82%);
+    -webkit-mask-image: radial-gradient(ellipse at 50% 50%, transparent 38%, black 82%);
+  }
+  #game-hud {
+    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+    z-index: 21; display: none; align-items: flex-end; gap: 16px;
+    font-family: ui-monospace, Consolas, monospace; color: #ffe9cf;
+    user-select: none; pointer-events: none;
+  }
+  #game-hud.is-visible { display: flex; }
+  #game-hud.is-hidden { display: none; }
+  #game-hud .pad {
+    padding: 8px 14px; border-radius: 12px;
+    background: rgba(14, 8, 5, 0.55); border: 1px solid rgba(255, 180, 90, 0.25);
+    backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px);
+    text-align: center; min-width: 96px;
+  }
+  #game-hud .big { font-size: 20px; font-weight: 700; letter-spacing: 0.5px; }
+  #game-hud .sm { font-size: 10px; color: #b98f68; letter-spacing: 1px; text-transform: uppercase; }
+  #gh-speed { font-size: 22px; font-weight: 700; color: #fff3d6; }
+  #gh-boostbar { width: 120px; height: 6px; border-radius: 4px; background: rgba(255,255,255,0.13); overflow: hidden; margin-top: 5px; }
+  #gh-boost { height: 100%; width: 100%; background: linear-gradient(90deg, #ffb347, #ff5f6d); transition: width 0.08s linear; }
+  #gh-boost.is-hot { background: linear-gradient(90deg, #7fe4ff, #b8ff6b); box-shadow: 0 0 10px #7fe4ff; }
+  #gh-toast {
+    position: fixed; left: 50%; top: 16%; transform: translate(-50%, -8px);
+    z-index: 24; padding: 9px 20px; border-radius: 999px;
+    background: rgba(12, 8, 5, 0.72); border: 1px solid rgba(255, 196, 110, 0.45);
+    color: #ffe9cf; font: 600 14px ui-monospace, Consolas, monospace;
+    opacity: 0; pointer-events: none; transition: opacity 0.18s ease, transform 0.18s ease;
+  }
+  #gh-toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---------- FASE 8: PHOTO MODE ---------- */
+  #photo-ui {
+    position: fixed; right: 14px; top: 46%; z-index: 25; width: 232px;
+    display: none; flex-direction: column; gap: 8px;
+    padding: 12px 14px; border-radius: 14px;
+    background: rgba(10, 8, 6, 0.72); border: 1px solid rgba(255, 180, 90, 0.32);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    color: #ffe9cf; font-family: ui-monospace, Consolas, monospace; font-size: 11.5px;
+  }
+  #photo-ui.is-visible { display: flex; }
+  #photo-ui h4 { margin: 0 0 2px; font-size: 12px; letter-spacing: 1.4px; color: #ffb066; }
+  #photo-ui label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  #photo-ui input[type=range] { width: 112px; accent-color: #ff8a3d; }
+  #photo-ui .ph-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  #photo-ui button {
+    flex: 1 1 auto; padding: 5px 8px; border-radius: 8px; cursor: pointer;
+    border: 1px solid rgba(255, 180, 90, 0.3); background: rgba(255, 180, 90, 0.08); color: #ffe9cf;
+    font: inherit; font-size: 11px;
+  }
+  #photo-ui button:hover { background: rgba(255, 180, 90, 0.22); }
+  #photo-ui button.primary { background: linear-gradient(180deg, #ffa03c, #ff6e14); color: #1a0d05; font-weight: 700; border-color: #ffd28c; }
+  #ph-note { color: #c9a279; font-size: 10px; line-height: 1.45; }
+</style>
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <div id="hud" aria-hidden="true">
+    <div class="row"><span class="k">Renderer</span><span class="v" id="hud-renderer">—</span></div>
+    <div class="row"><span class="k">FPS</span><span class="v" id="hud-fps">—</span></div>
+    <div class="row"><span class="k">Res scale</span><span class="v" id="hud-res">—</span></div>
+    <div class="row"><span class="k">Preset</span><span class="v" id="hud-preset">—</span></div>
+    <div class="row"><span class="k">Tekstur</span><span class="v" id="hud-texres">—</span></div>
+    <div class="row"><span class="k">PostFX</span><span class="v" id="hud-postfx">—</span></div>
+    <div class="row"><span class="k">Waktu</span><span class="v" id="hud-tod">—</span></div>
+    <div class="sep"></div>
+    <div class="row"><span class="k">Aset</span><span class="v" id="hud-assets">—</span></div>
+  </div>
+
+  <div id="speedlines"></div>
+
+  <div id="game-hud" aria-hidden="true">
+    <div class="pad">
+      <div class="sm" data-i18n="hud.pos">Posisi</div>
+      <div class="big" id="gh-pos">—</div>
+    </div>
+    <div class="pad">
+      <div class="sm" data-i18n="hud.lap">Putaran</div>
+      <div class="big" id="gh-lap">FREE ROAM</div>
+      <div class="sm" id="gh-best">best --:--.--</div>
+    </div>
+    <div class="pad">
+      <div class="sm" data-i18n="hud.time">Waktu</div>
+      <div class="big" id="gh-time">00:00.00</div>
+    </div>
+    <div class="pad">
+      <div class="sm"><span data-i18n="hud.speed">Kecepatan</span> · <span id="gh-surface">aspal</span> · <span id="gh-cam">TP</span></div>
+      <div id="gh-speed">0 km/j</div>
+      <div id="gh-boostbar"><div id="gh-boost"></div></div>
+    </div>
+  </div>
+
+  <div id="photo-ui" aria-hidden="true">
+    <h4>PHOTO MODE</h4>
+    <label>FOV <input type="range" id="ph-fov" min="20" max="100" step="1" value="62" /><span id="ph-fov-v">62°</span></label>
+    <label>Depth of Field <input type="range" id="ph-dof" min="0" max="1" step="0.01" value="0" /><span id="ph-dof-v">0.00</span></label>
+    <div class="ph-row">
+      <button data-photo-sky="pagi" data-i18n="time.pagi">Pagi</button>
+      <button data-photo-sky="siang" data-i18n="time.siang">Siang</button>
+      <button data-photo-sky="sore" data-i18n="time.sore">Sore</button>
+      <button data-photo-sky="malam" data-i18n="time.malam">Malam</button>
+    </div>
+    <div class="ph-row">
+      <button data-photo-weather="cerah" data-i18n="wx.cerah">Cerah</button>
+      <button data-photo-weather="mendung" data-i18n="wx.mendung">Mendung</button>
+      <button data-photo-weather="gerimis" data-i18n="wx.gerimis">Gerimis</button>
+    </div>
+    <div class="ph-row">
+      <button class="primary" id="ph-save" data-i18n="photo.save">Simpan PNG (2×)</button>
+      <button id="ph-exit" data-i18n="photo.exit">Keluar (P)</button>
+    </div>
+    <div id="ph-note" data-i18n="photo.note">WASD/QE + drag mouse untuk kamera bebas. Dunia beku.</div>
+  </div>
+
+  <div id="gh-toast"></div>
+
+  <div id="toolbar">
+    <div class="tb-group">
+      <span class="tb-label">Scene</span>
+      <button class="tb-btn is-active" data-scene="test">Uji Fase 1</button>
+      <button class="tb-btn" data-scene="gallery">Galeri Material</button>
+      <button class="tb-btn" data-scene="village">Dunia Kampung</button>
+    </div>
+    <div class="tb-group" id="tb-race">
+      <span class="tb-label">Balap</span>
+      <button class="tb-btn" id="tb-race-start">Mulai Balap</button>
+      <button class="tb-btn" id="tb-race-stop">Free Roam</button>
+      <button class="tb-btn" id="tb-cam">Kamera (C)</button>
+      <button class="tb-btn" id="tb-photo">Photo (P)</button>
+    </div>
+    <div class="tb-group" id="tb-hotspots">
+      <span class="tb-label">Kamera</span>
+      <button class="tb-btn" data-hotspot="gapura">Gapura</button>
+      <button class="tb-btn" data-hotspot="warung">Tikungan Warung</button>
+      <button class="tb-btn" data-hotspot="jembatan">Jembatan</button>
+      <button class="tb-btn" data-hotspot="shortcut">Gang Shortcut</button>
+      <button class="tb-btn" data-hotspot="sawah">Sawah</button>
+    </div>
+    <div class="tb-group">
+      <span class="tb-label">Preset</span>
+      <button class="tb-btn" data-preset="low">Low 512</button>
+      <button class="tb-btn" data-preset="medium">Medium 512</button>
+      <button class="tb-btn" data-preset="high">High 1024</button>
+    </div>
+    <div class="tb-group">
+      <span class="tb-label">Waktu</span>
+      <button class="tb-btn" data-sky="pagi">Pagi</button>
+      <button class="tb-btn" data-sky="siang">Siang</button>
+      <button class="tb-btn is-active" data-sky="sore">Sore</button>
+      <button class="tb-btn" data-sky="malam">Malam</button>
+      <button class="tb-btn" id="tb-auto-hour" title="Siklus waktu otomatis">Auto</button>
+      <input type="range" id="tb-hour" min="0" max="24" step="0.05" value="17.25" title="Jam 0-24" />
+      <span id="tb-hour-label">17:15</span>
+    </div>
+    <div class="tb-group">
+      <span class="tb-label">Cuaca</span>
+      <button class="tb-btn is-active" data-weather="cerah">Cerah</button>
+      <button class="tb-btn" data-weather="mendung">Mendung</button>
+      <button class="tb-btn" data-weather="gerimis">Gerimis</button>
+    </div>
+    <div id="tb-status">Memuat…</div>
+  </div>
+
+  <div id="loading" role="status" aria-live="polite">
+    <div class="ls-badge">Kampung Racing Series · Fase 1</div>
+    <h1 class="ls-title">Dengkul Mentok GP</h1>
+    <p class="ls-sub">Balapan sepeda anak-anak di jalan kampung. Orang dewasa, sepeda mini, harga diri dipertaruhkan.</p>
+    <div class="ls-bar"><div class="ls-bar-fill" id="ls-bar-fill"></div></div>
+    <div class="ls-stage" id="ls-stage">Menyiapkan…</div>
+    <div class="ls-tip" id="ls-tip">Menyiapkan tips…</div>
+    <div class="ls-error" id="ls-error"></div>
+  </div>
+
+  <!-- ============================================================
+       IMPORTMAP — Three.js r188 (WebGPURenderer + TSL + fallback WebGL)
+       ============================================================ -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js",
+      "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js",
+      "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+      "three-gl": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js"
+    }
+  }
+  </script>
+
+  <script type="module">
+  import * as THREE from 'three/webgpu';
+  import { ProceduralPBRGenerator } from './src/pbr/generator.js';
+  import { MaterialLibrary } from './src/materials/library.js';
+  import { PostFXManager, TIME_OF_DAY } from './src/render/postfx.js';
+  import { buildGalleryScene } from './src/scenes/gallery.js';
+  import { SkyWeatherIBLManager } from './src/world/sky.js';
+  import { VillageWorldBuilder } from './src/world/village.js';
+  import { FlyCamera } from './src/world/flycam.js';
+  import { PhysicsEngine } from './src/physics/PhysicsEngine.js';
+  import { GameController } from './src/game/GameController.js';
+  import { RaceAndAIManager } from './src/game/RaceAndAIManager.js';
+  import { SpatialAudioEngine } from './src/audio/SpatialAudioEngine.js';
+  import { UIManager } from './src/ui/UIManager.js';
+  import { ARENAS, ARENA_BY_ID, DEFAULT_ARENA_ID } from './src/world/ArenaRegistry.js';
+  import { MultiplayerManager } from './src/game/MultiplayerManager.js';
+  import { CHARACTER_ROSTER, characterName } from './src/characters/CharacterRoster.js';
+
+  /* ============================================================================
+     [MODULE 1] CONFIG
+     Semua konstanta global. Satu-satunya tempat yang perlu disentuh saat pindah
+     ke Vite/ES Modules atau saat menyambungkan Cloudflare R2 + Durable Objects.
+     ============================================================================ */
+  const Config = {
+    GAME_TITLE: 'Dengkul Mentok GP',
+    VERSION: '0.1.0-phase1',
+
+    // --- Cloudflare R2 (opsional, aktifkan di Fase lanjut) ---
+    R2_BASE_URL: '',          // contoh: 'https://assets.dengkulmentokgp.pages.dev'
+    USE_R2_ASSETS: false,     // false => semua aset dibuat prosedural (zero network)
+
+    // --- Cloudflare Durable Objects WebSocket relay (multiplayer, fase lanjut) ---
+    WS_RELAY_URL: '',         // Fase 10: isi wss://<worker>.workers.dev → relay Durable Objects; kosong = BroadcastChannel lokal
+
+    // --- Renderer ---
+    MAX_DELTA: 1 / 20,        // clamp delta supaya fisika tidak meledak saat tab pause
+    DYNAMIC_RESOLUTION: true, // toggle Dynamic Resolution Scaling (tekan D di browser)
+    DYNAMIC_RES: {
+      min: 0.65,
+      max: 1.0,
+      stepDown: 0.07,
+      stepUp: 0.05,
+      fpsDown: 45,            // di bawah ini => turunkan skala render
+      fpsUp: 56,              // di atas ini  => naikkan skala render
+      sampleWindow: 0.5,      // detik per sampel FPS
+      cooldown: 1.0           // detik jeda antar penyesuaian
+    },
+
+    // --- Preset grafis ---
+    GRAPHICS_PRESETS: {
+      low: {
+        label: 'Low',
+        textureSize: 512,        // resolusi tekstur PBR prosedural
+        shadowMapSize: 512,
+        shadowSoft: false,
+        npcDensity: 0.35,        // kepadatan NPC relatif (fase 2)
+        particleBudget: 250,     // anggaran partikel (debu, knalpot, dsb)
+        maxPixelRatio: 1.0,
+        anisotropy: 2
+      },
+      medium: {
+        label: 'Medium',
+        textureSize: 1024,
+        shadowMapSize: 1024,
+        shadowSoft: true,
+        npcDensity: 0.7,
+        particleBudget: 800,
+        maxPixelRatio: 1.5,
+        anisotropy: 4
+      },
+      high: {
+        label: 'High',
+        textureSize: 1024,
+        shadowMapSize: 2048,
+        shadowSoft: true,
+        npcDensity: 1.0,
+        particleBudget: 2000,
+        maxPixelRatio: 2.0,
+        anisotropy: 8
+      }
+    }
+  };
+
+  /** Pilih preset otomatis dari kemampuan perangkat, bisa dipaksa lewat ?quality=low|medium|high */
+  function resolveGraphicsPreset() {
+    const params = new URLSearchParams(location.search);
+    const forced = (params.get('quality') || '').toLowerCase();
+    if (Config.GRAPHICS_PRESETS[forced]) return { key: forced, ...Config.GRAPHICS_PRESETS[forced] };
+
+    const cores = navigator.hardwareConcurrency || 4;
+    const mem = navigator.deviceMemory || 4;
+    const dpr = window.devicePixelRatio || 1;
+    const key = (cores >= 8 && mem >= 4 && dpr >= 1) ? 'high'
+      : (cores >= 4 && mem >= 2) ? 'medium'
+      : 'low';
+    return { key, ...Config.GRAPHICS_PRESETS[key] };
+  }
+
+  /* ============================================================================
+     [MODULE 2] ASSET MANAGER — Hybrid Cloudflare R2 + Procedural Fallback
+     Kontrak:
+       loadManifest()                        -> object manifest (atau kosong)
+       loadModel(key, fallbackBuilder)       -> Object3D
+       loadTextureSet(key, fallbackGenerator)-> { map, normalMap, roughnessMap, ... }
+       loadAudio(key, fallbackSynth)         -> { buffer, synth, play(ctx) }
+     Aturan: TIDAK PERNAH throw. Selalu jatuh ke aset prosedural lokal.
+     ============================================================================ */
+  class AssetManager {
+    constructor(config) {
+      this.config = config;
+      this.manifest = { version: 1, models: {}, textures: {}, audio: {} };
+      this.cache = new Map();
+      this.stats = { remote: 0, procedural: 0, failed: 0 };
+      this._textureLoader = new THREE.TextureLoader();
+    }
+
+    /** R2 hanya dipakai jika diaktifkan DAN base URL terisi. */
+    get remoteEnabled() {
+      return this.config.USE_R2_ASSETS === true && String(this.config.R2_BASE_URL || '').trim().length > 0;
+    }
+
+    /** Gabungkan base URL R2 dengan path relatif. */
+    resolveUrl(path) {
+      const base = String(this.config.R2_BASE_URL).replace(/\/+$/, '');
+      const rel = String(path).replace(/^\/+/, '');
+      return `${base}/${rel}`;
+    }
+
+    /** Fetch dengan timeout supaya loading screen tidak menggantung. */
+    async _fetch(url, options = {}, timeoutMs = 7000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    /* ------------------------------ MANIFEST ------------------------------ */
+    async loadManifest() {
+      if (!this.remoteEnabled) {
+        // Mode prosedural penuh — tidak ada request jaringan sama sekali.
+        this.manifest = { version: 1, models: {}, textures: {}, audio: {} };
+        return this.manifest;
+      }
+      try {
+        const res = await this._fetch(this.resolveUrl('manifest.json'));
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        this.manifest = {
+          version: data.version || 1,
+          models: data.models || {},
+          textures: data.textures || {},
+          audio: data.audio || {}
+        };
+      } catch (err) {
+        console.warn(`[AssetManager] manifest R2 tidak tersedia (${err.message}) — pakai prosedural.`);
+        this.stats.failed++;
+        this.manifest = { version: 1, models: {}, textures: {}, audio: {} };
+      }
+      return this.manifest;
+    }
+
+    /* ------------------------------- MODEL -------------------------------- */
+    async loadModel(key, fallbackBuilder) {
+      if (this.cache.has('model:' + key)) return this.cache.get('model:' + key);
+
+      const entry = this.manifest.models && this.manifest.models[key];
+      if (this.remoteEnabled && entry && entry.url) {
+        try {
+          const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+          const loader = new GLTFLoader();
+          const gltf = await loader.loadAsync(this.resolveUrl(entry.url));
+          const scene = gltf.scene || (gltf.scenes && gltf.scenes[0]);
+          if (!scene) throw new Error('GLTF tanpa scene');
+          this.stats.remote++;
+          this.cache.set('model:' + key, scene);
+          return scene;
+        } catch (err) {
+          console.warn(`[AssetManager] model "${key}" gagal dari R2 (${err.message}) — fallback prosedural.`);
+          this.stats.failed++;
+        }
+      }
+
+      // Fallback prosedural (boleh sync atau async).
+      const built = await Promise.resolve(fallbackBuilder());
+      this.stats.procedural++;
+      this.cache.set('model:' + key, built);
+      return built;
+    }
+
+    /* ------------------------------ TEXTURES ------------------------------ */
+    /**
+     * @param {string} key nama set di manifest.textures
+     * @param {(size:number)=>object} fallbackGenerator pembuat tekstur prosedural
+     */
+    async loadTextureSet(key, fallbackGenerator) {
+      if (this.cache.has('texset:' + key)) return this.cache.get('texset:' + key);
+
+      const entry = this.manifest.textures && this.manifest.textures[key];
+      const out = {};
+
+      if (this.remoteEnabled && entry) {
+        const slots = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'];
+        for (const slot of slots) {
+          const path = entry[slot];
+          if (!path) continue;
+          try {
+            out[slot] = await this._loadRemoteTexture(path, slot === 'map' || slot === 'emissiveMap');
+            this.stats.remote++;
+          } catch (err) {
+            console.warn(`[AssetManager] tekstur "${key}.${slot}" gagal (${err.message}) — fallback.`);
+            this.stats.failed++;
+          }
+        }
+      }
+
+      // Slot yang belum terisi => prosedural.
+      if (Object.keys(out).length === 0) {
+        const size = this.config.GRAPHICS_PRESETS ? undefined : undefined; // size diberikan generator
+        const generated = await Promise.resolve(fallbackGenerator(size));
+        Object.assign(out, generated || {});
+        this.stats.procedural++;
+      }
+
+      this.cache.set('texset:' + key, out);
+      return out;
+    }
+
+    async _loadRemoteTexture(path, srgb) {
+      const url = this.resolveUrl(path);
+      // KTX2 didukung bila ekstensi .ktx2 (transcoder dari CDN, gagal => lempar ke PNG).
+      if (/\.ktx2($|\?)/i.test(url)) {
+        const [{ KTX2Loader }, { MeshoptDecoder }] = await Promise.all([
+          import('three/addons/loaders/KTX2Loader.js'),
+          import('three/addons/libs/meshopt_decoder.module.js')
+        ]);
+        const ktx2 = new KTX2Loader();
+        ktx2.setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/libs/basis/');
+        if (MeshoptDecoder) ktx2.setMeshoptDecoder(MeshoptDecoder);
+        const tex = await ktx2.loadAsync(url);
+        ktx2.dispose();
+        tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        return tex;
+      }
+      const tex = await this._textureLoader.loadAsync(url);
+      tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      return tex;
+    }
+
+    /* -------------------------------- AUDIO ------------------------------- */
+    /**
+     * @param {string} key nama audio di manifest.audio
+     * @param {(ctx:AudioContext)=>void} fallbackSynth sintesis prosedural (WebAudio)
+     */
+    async loadAudio(key, fallbackSynth) {
+      if (this.cache.has('audio:' + key)) return this.cache.get('audio:' + key);
+
+      const entry = this.manifest.audio && this.manifest.audio[key];
+      if (this.remoteEnabled && entry && entry.url) {
+        try {
+          const res = await this._fetch(this.resolveUrl(entry.url));
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const arrayBuffer = await res.arrayBuffer();
+          const ctx = AssetManager.peekAudioContext();
+          const buffer = await ctx.decodeAudioData(arrayBuffer);
+          const handle = {
+            source: 'remote',
+            buffer,
+            play: (targetCtx) => AssetManager.playBuffer(targetCtx || ctx, buffer)
+          };
+          this.stats.remote++;
+          this.cache.set('audio:' + key, handle);
+          return handle;
+        } catch (err) {
+          console.warn(`[AssetManager] audio "${key}" gagal dari R2 (${err.message}) — fallback sintetis.`);
+          this.stats.failed++;
+        }
+      }
+
+      const handle = {
+        source: 'procedural',
+        buffer: null,
+        play: (targetCtx) => {
+          try {
+            const ctx = targetCtx || AssetManager.peekAudioContext();
+            if (typeof fallbackSynth === 'function') fallbackSynth(ctx);
+          } catch (err) {
+            console.warn('[AssetManager] synth audio dilewati:', err.message);
+          }
+        }
+      };
+      this.stats.procedural++;
+      this.cache.set('audio:' + key, handle);
+      return handle;
+    }
+
+    static peekAudioContext() {
+      if (!AssetManager._audioCtx) {
+        const Ctor = window.AudioContext || window.webkitAudioContext;
+        AssetManager._audioCtx = Ctor ? new Ctor() : null;
+      }
+      return AssetManager._audioCtx;
+    }
+
+    static playBuffer(ctx, buffer) {
+      if (!ctx || !buffer) return;
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.connect(ctx.destination);
+      src.start();
+    }
+
+    /** Buang semua tekstur/model yang di-cache (dipakai saat pindah scene / restart). */
+    disposeAll() {
+      for (const [, value] of this.cache) {
+        if (value && value.isObject3D) objectDisposer.disposeObject(value);
+        else if (value && typeof value === 'object') {
+          for (const k in value) if (value[k] && value[k].isTexture) value[k].dispose();
+        }
+      }
+      this.cache.clear();
+    }
+
+    summary() {
+      return `R2:${this.stats.remote} · prosedural:${this.stats.procedural} · gagal:${this.stats.failed}`;
+    }
+  }
+
+  /* ============================================================================
+     [MODULE 3] GPU OBJECT DISPOSER
+     Helper pembersihan memori GPU: geometry, material, dan semua tekstur.
+     ============================================================================ */
+  const objectDisposer = {
+    disposeObject(obj) {
+      if (!obj) return;
+      const visit = (node) => {
+        if (node.geometry && typeof node.geometry.dispose === 'function') {
+          node.geometry.dispose();
+        }
+        const materials = Array.isArray(node.material)
+          ? node.material
+          : (node.material ? [node.material] : []);
+
+        for (const mat of materials) {
+          if (!mat) continue;
+          for (const key in mat) {
+            const value = mat[key];
+            if (value && value.isTexture && typeof value.dispose === 'function') value.dispose();
+          }
+          if (mat.uniforms) {
+            for (const u in mat.uniforms) {
+              const uv = mat.uniforms[u] && mat.uniforms[u].value;
+              if (uv && uv.isTexture && typeof uv.dispose === 'function') uv.dispose();
+            }
+          }
+          if (typeof mat.dispose === 'function') mat.dispose();
+        }
+      };
+
+      if (typeof obj.traverse === 'function') obj.traverse(visit);
+      else visit(obj);
+    }
+  };
+
+  /* ============================================================================
+     [MODULE 3B] FASE 10 — QR CODE PROSEDURAL + REMOTE PHONE CONTROLLER
+     - QrCodeProcedural : encoder QR murni JS (byte mode, ECC M, versi 1–10, mask 0).
+       Tidak memakai library eksternal; menghasilkan matriks modul lalu digambar ke canvas.
+     - RoomTransport    : WebSocket ke Cloudflare Durable Objects (Config.WS_RELAY_URL),
+       fallback BroadcastChannel lokal antar-tab bila relay belum dikonfigurasi.
+     - QRControllerManager : modal QR di PC (room, tab controller/game, status, latensi)
+       sekaligus penerima input HP → keyboard virtual GameController.
+     - PhoneControllerUI   : layar gamepad penuh di HP (?mode=controller&room=...),
+       tanpa membangun scene 3D; mendukung tilt giroskop opsional & latensi ms.
+     ============================================================================ */
+  const QrCodeProcedural = (() => {
+    const ECC_M = [10, 16, 26, 18, 24, 16, 18, 22, 22, 26];      // codeword ECC per blok (level M)
+    const BLK_M = [1, 1, 1, 2, 2, 4, 4, 4, 4, 6];                // jumlah blok (level M)
+    const ALIGN = {
+      1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30],
+      6: [6, 34], 7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46], 10: [6, 28, 50]
+    };
+    const EXP = new Array(255);
+    {
+      let x = 1;
+      for (let i = 0; i < 255; i++) { EXP[i] = x; x = gfMulRaw(x, 2); }
+    }
+    function gfMulRaw(x, y) {
+      let z = 0;
+      for (let i = 7; i >= 0; i--) {
+        z = (z << 1) ^ ((z >>> 7) * 0x11d);
+        z ^= ((y >>> i) & 1) * x;
+      }
+      return z & 0xff;
+    }
+    const LOG = new Array(256).fill(0);
+    for (let i = 0; i < 255; i++) LOG[EXP[i]] = i;
+    function gfMul2(x, y) {
+      if (x === 0 || y === 0) return 0;
+      return EXP[(LOG[x] + LOG[y]) % 255];
+    }
+    function rawModules(v) {
+      let r = (16 * v + 128) * v + 64;
+      if (v >= 2) {
+        const na = Math.floor(v / 7) + 2;
+        r -= (25 * na - 10) * na - 55;
+        if (v >= 7) r -= 36;
+      }
+      return r;
+    }
+    function rsDivisor(degree) {
+      const d = [];
+      for (let i = 0; i < degree - 1; i++) d.push(0);
+      d.push(1);
+      let root = 1;
+      for (let i = 0; i < degree; i++) {
+        for (let j = 0; j < d.length; j++) {
+          d[j] = gfMul2(d[j], root);
+          if (j + 1 < d.length) d[j] ^= d[j + 1];
+        }
+        root = gfMul2(root, 0x02);
+      }
+      return d;
+    }
+    function rsRemainder(data, degree) {
+      const div = rsDivisor(degree);
+      const rem = new Array(degree).fill(0);
+      for (const b of data) {
+        const factor = b ^ rem.shift();
+        rem.push(0);
+        for (let i = 0; i < degree; i++) rem[i] ^= gfMul2(div[i], factor);
+      }
+      return rem;
+    }
+    function encode(text) {
+      const bytes = new TextEncoder().encode(String(text));
+      let version = 0, dataCap = 0;
+      for (let v = 1; v <= 10; v++) {
+        const total = Math.floor(rawModules(v) / 8);
+        const dc = total - ECC_M[v - 1] * BLK_M[v - 1];
+        const cBits = v <= 9 ? 8 : 16;
+        if (4 + cBits + bytes.length * 8 <= dc * 8) { version = v; dataCap = dc; break; }
+      }
+      if (!version) throw new Error('QR: data terlalu panjang (maks ~180 byte)');
+      const bits = [];
+      const push = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+      push(0b0100, 4);
+      push(bytes.length, version <= 9 ? 8 : 16);
+      for (const b of bytes) push(b, 8);
+      const capBits = dataCap * 8;
+      for (let i = 0; i < 4 && bits.length < capBits; i++) bits.push(0);
+      while (bits.length % 8 !== 0) bits.push(0);
+      const data = [];
+      for (let i = 0; i < bits.length; i += 8) {
+        let b = 0;
+        for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+        data.push(b);
+      }
+      let pad = 0;
+      while (data.length < dataCap) data.push(pad++ % 2 === 0 ? 0xec : 0x11);
+
+      const numBlocks = BLK_M[version - 1], eccLen = ECC_M[version - 1];
+      const shortLen = Math.floor(dataCap / numBlocks);
+      const numShort = numBlocks - (dataCap % numBlocks);
+      const blocks = [];
+      let p = 0;
+      for (let i = 0; i < numBlocks; i++) {
+        const len = shortLen + (i < numShort ? 0 : 1);
+        const chunk = data.slice(p, p + len);
+        p += len;
+        blocks.push({ data: chunk, ecc: rsRemainder(chunk, eccLen) });
+      }
+      const inter = [];
+      const maxLen = Math.max(...blocks.map((b) => b.data.length));
+      for (let i = 0; i < maxLen; i++) for (const b of blocks) if (i < b.data.length) inter.push(b.data[i]);
+      for (let i = 0; i < eccLen; i++) for (const b of blocks) inter.push(b.ecc[i]);
+      const stream = [];
+      for (const b of inter) for (let i = 7; i >= 0; i--) stream.push((b >>> i) & 1);
+
+      const size = version * 4 + 17;
+      const mod = Array.from({ length: size }, () => new Array(size).fill(false));
+      const fn = Array.from({ length: size }, () => new Array(size).fill(false));
+      const setFn = (x, y, dark) => {
+        if (x < 0 || y < 0 || x >= size || y >= size) return;
+        mod[y][x] = !!dark; fn[y][x] = true;
+      };
+      const drawFinder = (cx, cy) => {
+        for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+          const dist = Math.max(Math.abs(dx), Math.abs(dy));
+          setFn(cx + dx, cy + dy, dist !== 2 && dist !== 4);
+        }
+      };
+      drawFinder(3, 3); drawFinder(size - 4, 3); drawFinder(3, size - 4);
+      for (let i = 8; i < size - 8; i++) { setFn(i, 6, i % 2 === 0); setFn(6, i, i % 2 === 0); }
+      const al = ALIGN[version] || [];
+      for (let i = 0; i < al.length; i++) for (let j = 0; j < al.length; j++) {
+        const ax = al[i], ay = al[j];
+        if ((ax === 6 && ay === 6) || (ax === 6 && ay === size - 7) || (ax === size - 7 && ay === 6)) continue;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+          setFn(ax + dx, ay + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+        }
+      }
+      const drawFormat = (mask) => {
+        const dataBits = (0b00 << 3) | mask;          // level M = 00
+        let rem = dataBits;
+        for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+        const fb = ((dataBits << 10) | rem) ^ 0x5412;
+        const bit = (i) => ((fb >>> i) & 1) !== 0;
+        for (let i = 0; i <= 5; i++) setFn(8, i, bit(i));
+        setFn(8, 7, bit(6)); setFn(8, 8, bit(7)); setFn(7, 8, bit(8));
+        for (let i = 9; i < 15; i++) setFn(14 - i, 8, bit(i));
+        for (let i = 0; i < 8; i++) setFn(size - 1 - i, 8, bit(i));
+        for (let i = 8; i < 15; i++) setFn(8, size - 15 + i, bit(i));
+        setFn(8, size - 8, true);
+      };
+      if (version >= 7) {
+        let rem = version;
+        for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1f25);
+        const vb = (version << 12) | rem;
+        for (let i = 0; i < 18; i++) {
+          const dark = ((vb >>> i) & 1) !== 0;
+          const a = size - 11 + (i % 3), b = Math.floor(i / 3);
+          setFn(a, b, dark); setFn(b, a, dark);
+        }
+      }
+      const mask = 0;
+      drawFormat(mask);
+      const maskFn = (x, y) => (x + y) % 2 === 0;
+      let bi = 0;
+      for (let right = size - 1; right >= 1; right -= 2) {
+        if (right === 6) right = 5;
+        const upward = ((right + 1) & 2) === 0;
+        for (let vert = 0; vert < size; vert++) {
+          const y = upward ? size - 1 - vert : vert;
+          for (let j = 0; j < 2; j++) {
+            const x = right - j;
+            if (fn[y][x]) continue;
+            let dark = bi < stream.length ? stream[bi] === 1 : false;
+            bi++;
+            if (maskFn(x, y)) dark = !dark;
+            mod[y][x] = dark;
+          }
+        }
+      }
+      drawFormat(mask);
+      return { size, modules: mod, version };
+    }
+    function draw(canvas, text) {
+      const qr = encode(text);
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+      const quiet = 4;
+      const cell = Math.max(2, Math.floor(Math.min(W, H) / (qr.size + quiet * 2)));
+      const ox = Math.floor((W - cell * (qr.size + quiet * 2)) / 2) + quiet * cell;
+      const oy = Math.floor((H - cell * (qr.size + quiet * 2)) / 2) + quiet * cell;
+      ctx.fillStyle = '#000';
+      for (let y = 0; y < qr.size; y++) for (let x = 0; x < qr.size; x++) {
+        if (qr.modules[y][x]) ctx.fillRect(ox + x * cell, oy + y * cell, cell, cell);
+      }
+      return qr;
+    }
+    return { encode, draw };
+  })();
+  window.__DMGP_QR__ = QrCodeProcedural;
+
+  /** Transport room: WebSocket (Durable Objects) dengan fallback BroadcastChannel lokal. */
+  class RoomTransport {
+    constructor({ room, role, relayBase, onMessage, onStatus }) {
+      this.room = room;
+      this.role = role;
+      this.relayBase = (relayBase || '').trim();
+      this.onMessage = onMessage || (() => {});
+      this.onStatus = onStatus || (() => {});
+      this.kind = this.relayBase ? 'websocket' : 'broadcast';
+      this.ready = false;
+      this.closed = false;
+      this.ws = null;
+      this.bc = null;
+      this._retryDelay = 800;
+      this._reconnectTimer = null;
+      this.status = 'closed';
+    }
+    connect() {
+      this.closed = false;
+      if (this.relayBase) this._connectWS();
+      else this._connectBC();
+    }
+    _setStatus(s) {
+      this.status = s;
+      try { this.onStatus(this.kind, s); } catch (e) { /* ignore */ }
+    }
+    _connectBC() {
+      try {
+        this.kind = 'broadcast';
+        this.bc = new BroadcastChannel('dmgp-room-' + this.room);
+        this.bc.onmessage = (ev) => this._handle(ev.data);
+        this.ready = true;
+        this._setStatus('open');
+      } catch (err) {
+        this.ready = false; this._setStatus('error');
+      }
+    }
+    _connectWS() {
+      let ws;
+      try {
+        const url = `${this.relayBase.replace(/\/+$/, '')}/room/${encodeURIComponent(this.room)}?role=${encodeURIComponent(this.role)}`;
+        ws = new WebSocket(url);
+      } catch (err) {
+        this.ready = false; this._setStatus('error');
+        return;
+      }
+      this.ws = ws;
+      this.kind = 'websocket';
+      this._setStatus('connecting');
+      ws.onopen = () => {
+        this.ready = true; this._retryDelay = 800;
+        this._setStatus('open');
+        this._sendRaw({ type: 'hello', role: this.role, ts: Date.now() });
+      };
+      ws.onmessage = (ev) => this._handle(ev.data);
+      ws.onerror = () => { try { ws.close(); } catch (e) { /* ignore */ } };
+      ws.onclose = () => {
+        this.ready = false;
+        if (this.closed) return;
+        this._setStatus('reconnecting');
+        clearTimeout(this._reconnectTimer);
+        this._reconnectTimer = setTimeout(() => this._connectWS(), this._retryDelay);
+        this._retryDelay = Math.min(5000, this._retryDelay * 1.6);
+      };
+    }
+    _handle(data) {
+      let msg = data;
+      if (typeof data === 'string') { try { msg = JSON.parse(data); } catch (e) { return; } }
+      if (!msg || typeof msg !== 'object') return;
+      try { this.onMessage(msg); } catch (e) { /* ignore */ }
+    }
+    _sendRaw(obj) {
+      const text = JSON.stringify(obj);
+      if (this.kind === 'websocket') {
+        if (this.ws && this.ws.readyState === 1) this.ws.send(text);
+      } else if (this.bc) this.bc.postMessage(obj);
+    }
+    send(obj) {
+      if (this.closed) return false;
+      this._sendRaw(obj);
+      return true;
+    }
+    close() {
+      this.closed = true; this.ready = false;
+      clearTimeout(this._reconnectTimer);
+      if (this.ws) { try { this.ws.close(); } catch (e) { /* ignore */ } }
+      if (this.bc) { try { this.bc.close(); } catch (e) { /* ignore */ } }
+      this._setStatus('closed');
+    }
+  }
+
+  /** Fase 10: host PC — QR modal, room, transport, terapkan input HP ke GameController. */
+  class QRControllerManager {
+    constructor({ app }) {
+      this.app = app;
+      this.room = '';
+      this.tab = 'controller';
+      this.transport = null;
+      this.latency = null;
+      this.connected = false;
+      this.lastSeen = 0;
+      this.remote = { steer: 0, throttle: 0, brake: 0, boost: 0 };
+      this._tickTimer = null;
+      this._copiedT = 0;
+      this._heard = false;
+      this.clients = new Map();   // Fase 11: multi-HP per room (slot P2–P4)
+    }
+    init() {
+      const q = (s) => document.querySelector(s);
+      this.el = {
+        modal: q('#f9-qr'), room: q('#qr-room'), canvas: q('#qr-canvas'), url: q('#qr-url'),
+        status: q('#qr-status'), latency: q('#qr-latency'), transport: q('#qr-transport'),
+        tabs: q('#qr-tabs'), newRoom: q('#qr-new-room'), copy: q('#qr-copy'), open: q('#qr-open'),
+        close: q('#f9-qr-close')
+      };
+      if (!this.el.modal || !this.el.canvas) return;
+      try {
+        const saved = sessionStorage.getItem('dmgp_f10_room');
+        if (saved && /^[A-Z0-9]{4,6}$/.test(saved)) this.room = saved;
+      } catch (e) { /* ignore */ }
+      // tombol pembuka QR (menu & HUD)
+      ['#f9-menu-qr', '#f9-hud-qr'].forEach((sel) => {
+        const b = q(sel);
+        if (b) b.addEventListener('click', () => this.open());
+      });
+      if (this.el.close) this.el.close.addEventListener('click', () => this.close());
+      if (this.el.newRoom) this.el.newRoom.addEventListener('click', () => this.newRoom());
+      if (this.el.tabs) this.el.tabs.querySelectorAll('[data-qr-tab]').forEach((b) => {
+        b.addEventListener('click', () => { this.tab = b.getAttribute('data-qr-tab') === 'game' ? 'game' : 'controller'; this.render(); });
+      });
+      if (this.el.copy) this.el.copy.addEventListener('click', () => this.copyLink());
+      if (this.el.open) this.el.open.addEventListener('click', () => { const u = this._url(); if (u) window.open(u, '_blank', 'noopener'); });
+      this._tickTimer = setInterval(() => this._tick(), 1000);
+    }
+    ensureRoom() {
+      if (!this.room) {
+        const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let r = '';
+        for (let i = 0; i < 6; i++) r += alphabet[Math.floor(Math.random() * alphabet.length)];
+        this.room = r;
+      }
+      try { sessionStorage.setItem('dmgp_f10_room', this.room); } catch (e) { /* ignore */ }
+      return this.room;
+    }
+    newRoom() {
+      this.room = '';
+      this.ensureRoom();
+      this._dropRemote();
+      this.connect();
+      this.render();
+    }
+    _base() { return location.origin + location.pathname; }
+    _url() {
+      if (!this.room) return '';
+      const room = encodeURIComponent(this.room);
+      if (this.tab === 'game') return `${this._base()}?mode=phone&touch=1&quality=low&room=${room}`;
+      return `${this._base()}?mode=controller&room=${room}`;
+    }
+    open() {
+      this.ensureRoom();
+      this.connect();
+      this.render();
+      if (this.el.modal) this.el.modal.classList.add('is-visible');
+    }
+    close() {
+      if (this.el.modal) this.el.modal.classList.remove('is-visible');
+    }
+    connect() {
+      if (this.transport) {
+        if (this.transport.room === this.room) return;
+        this.transport.close();
+        this.transport = null;
+      }
+      this._heard = false; this.connected = false; this.latency = null; this.lastSeen = 0;
+      this.transport = new RoomTransport({
+        room: this.room, role: 'host', relayBase: Config.WS_RELAY_URL,
+        onMessage: (m) => this._onMessage(m),
+        onStatus: () => this._updateStatus()
+      });
+      this.transport.connect();
+      this._updateStatus();
+    }
+    render() {
+      if (!this.el) return;
+      this.ensureRoom();
+      const url = this._url();
+      if (this.el.canvas) {
+        try { QrCodeProcedural.draw(this.el.canvas, url); } catch (err) { console.warn('[QR]', err.message); }
+      }
+      if (this.el.url) this.el.url.textContent = url;
+      if (this.el.room) this.el.room.textContent = this.room;
+      if (this.el.tabs) this.el.tabs.querySelectorAll('[data-qr-tab]').forEach((b) => {
+        b.classList.toggle('is-active', (b.getAttribute('data-qr-tab') || 'controller') === this.tab);
+      });
+      this._updateStatus();
+    }
+    _updateStatus() {
+      if (!this.el) return;
+      const t = (k) => this.app.ui ? this.app.ui.t(k) : k;
+      if (this.el.status) {
+        const tr = this.transport ? this.transport.status : 'closed';
+        let key = 'qr.waiting', cls = 'is-off';
+        if (this.connected) { key = 'qr.connected'; cls = 'is-on'; }
+        else if (tr === 'reconnecting') { key = 'qr.retrying'; cls = 'is-off'; }
+        this.el.status.textContent = t(key) + (this.connected && this.clients && this.clients.size ? ` (${this.clients.size})` : '');
+        this.el.status.className = cls;
+      }
+      if (this.el.latency) this.el.latency.textContent = this.latency == null ? '—' : `${Math.round(this.latency)} ms`;
+      if (this.el.transport) this.el.transport.textContent = this.transport && this.transport.kind === 'websocket' ? 'WebSocket · Durable Objects' : t('qr.local');
+      if (this.el.room && this.room) this.el.room.textContent = this.room;
+      if (this.el.url) { const u = this._url(); if (u && this.el.url.textContent !== u) this.el.url.textContent = u; }
+      if (this.el.copy && this._copiedT && performance.now() > this._copiedT) {
+        this._copiedT = 0;
+        if (this.app.ui) this.el.copy.textContent = this.app.ui.t('qr.copy');
+      }
+      if (this.el.tabs) this.el.tabs.querySelectorAll('[data-qr-tab]').forEach((b) => {
+        b.classList.toggle('is-active', (b.getAttribute('data-qr-tab') || 'controller') === this.tab);
+      });
+    }
+    copyLink() {
+      const u = this._url();
+      if (!u) return;
+      const done = () => {
+        if (!this.el.copy) return;
+        this.el.copy.textContent = this.app.ui ? this.app.ui.t('qr.copied') : 'copied';
+        this._copiedT = performance.now() + 1600;
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(done).catch(() => {});
+      else { try { const ta = document.createElement('textarea'); ta.value = u; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); } catch (e) { /* ignore */ } }
+    }
+    _tick() {
+      if (!this.transport) return;
+      const now = Date.now();
+      if (this.clients && this.clients.size) {
+        for (const [cid, cl] of [...this.clients.entries()]) {
+          if (now - cl.lastSeen > 4000) {
+            if (this.app.multiplayer) this.app.multiplayer.setRemoteInput(cl.slot, { steer: 0, throttle: 0, brake: 0, boost: 0 });
+            this.clients.delete(cid);
+          }
+        }
+      }
+      this.connected = this.clients ? this.clients.size > 0 : false;
+      if (this.transport.ready) this.transport.send({ type: 'ping', role: 'host', t: Date.now() });
+      this._updateStatus();
+    }
+    _dropRemote() {
+      if (this.app.multiplayer && this.clients) {
+        for (const cl of this.clients.values()) this.app.multiplayer.setRemoteInput(cl.slot, { steer: 0, throttle: 0, brake: 0, boost: 0 });
+      }
+      if (this.clients) this.clients.clear();
+      const g = this.app.game;
+      if (g && g.keys) {
+        ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'ShiftLeft'].forEach((c) => g.keys.delete(c));
+      }
+      this.remote = { steer: 0, throttle: 0, brake: 0, boost: 0 };
+      this._heard = false;
+      this.connected = false;
+    }
+    /** Fase 11: tetapkan slot P2–P4 untuk tiap HP yang bergabung di room yang sama. */
+    _assignSlot(cid) {
+      const used = new Set([...this.clients.values()].map((c) => c.slot));
+      for (let s = 1; s <= 3; s++) {
+        if (!used.has(s)) {
+          if (this.app.multiplayer && this.app.multiplayer.ensurePlayers) this.app.multiplayer.ensurePlayers(s + 1);
+          const pl = this.app.multiplayer ? this.app.multiplayer.getPlayer(s) : null;
+          const characterId = pl ? pl.characterId : ((this.app.ui && this.app.ui.settings.roster && this.app.ui.settings.roster[s]) || 'kangwarung');
+          this.clients.set(cid, { slot: s, lastSeen: Date.now(), characterId });
+          if (this.transport) this.transport.send({ type: 'slot', role: 'host', clientId: cid, slot: s, characterId });
+          return s;
+        }
+      }
+      if (this.transport) this.transport.send({ type: 'full', role: 'host', clientId: cid });
+      return null;
+    }
+    _onMessage(msg) {
+      if (!msg || typeof msg !== 'object') return;
+      const type = msg.type;
+      if (msg.role === 'host') return;
+      const cid = String(msg.clientId || msg.cid || 'local');
+      let cl = this.clients.get(cid);
+      if (!cl) {
+        const slot = this._assignSlot(cid);
+        if (slot === null) return;
+        cl = this.clients.get(cid);
+      }
+      cl.lastSeen = Date.now();
+      this.lastSeen = Date.now();
+      if (!this.connected) { this.connected = true; this._updateStatus(); }
+      if (type === 'hello') {
+        if (this.transport) this.transport.send({ type: 'hello-ack', role: 'host', ts: Date.now(), clientId: cid });
+        if (this.transport) this.transport.send({ type: 'slot', role: 'host', clientId: cid, slot: cl.slot, characterId: cl.characterId });
+        this._updateStatus();
+        return;
+      }
+      switch (type) {
+        case 'state': this._applyState(msg, cl.slot); break;
+        case 'steer': this._applyState({ steer: Number(msg.value || 0) }, cl.slot); break;
+        case 'throttle': this._applyState({ throttle: Number(msg.value || 0) }, cl.slot); break;
+        case 'brake': this._applyState({ brake: Number(msg.value || 0) }, cl.slot); break;
+        case 'boost': this._applyState({ boost: Number(msg.value || 0) }, cl.slot); break;
+        case 'action': this._action(msg.action, cl.slot); break;
+        case 'jump': this._action('jump', cl.slot); break;
+        case 'horn': this._action('horn', cl.slot); break;
+        case 'camera': this._action('camera', cl.slot); break;
+        case 'pause': this._action('pause', cl.slot); break;
+        case 'character':
+          if (this.app.multiplayer && this.app.multiplayer.setCharacter) this.app.multiplayer.setCharacter(cl.slot, msg.id);
+          cl.characterId = msg.id;
+          break;
+        case 'ping':
+          if (this.transport) this.transport.send({ type: 'pong', role: 'host', t: msg.t, clientId: cid });
+          break;
+        case 'pong':
+          if (typeof msg.t === 'number') { this.latency = Math.max(0, Date.now() - msg.t); this._updateStatus(); }
+          break;
+        case 'bye':
+          if (this.app.multiplayer) this.app.multiplayer.setRemoteInput(cl.slot, { steer: 0, throttle: 0, brake: 0, boost: 0 });
+          this.clients.delete(cid);
+          this.connected = this.clients.size > 0;
+          this._updateStatus();
+          break;
+        default: break;
+      }
+    }
+    _setKey(code, on) {
+      const g = this.app.game;
+      if (!g || !g.keys) return;
+      if (on) g.keys.add(code); else g.keys.delete(code);
+    }
+    _applyState(st, slot) {
+      if (!st || typeof st !== 'object') return;
+      if (slot !== undefined && this.app.multiplayer) {
+        const out = {};
+        if ('steer' in st) out.steer = st.steer;
+        if ('throttle' in st) out.throttle = st.throttle;
+        if ('brake' in st) out.brake = st.brake;
+        if ('boost' in st) out.boost = st.boost;
+        this.app.multiplayer.setRemoteInput(slot, out);
+        return;
+      }
+      if ('steer' in st) {
+        const s = Math.max(-1, Math.min(1, Number(st.steer) || 0));
+        this._setKey('KeyA', s < -0.12);
+        this._setKey('KeyD', s > 0.12);
+      }
+      if ('throttle' in st) this._setKey('KeyW', Number(st.throttle) > 0.05);
+      if ('brake' in st) this._setKey('KeyS', Number(st.brake) > 0.05);
+      if ('boost' in st) this._setKey('ShiftLeft', Number(st.boost) > 0.05);
+    }
+    _action(name, slot) {
+      if (slot !== undefined && this.app.multiplayer) { this.app.multiplayer.triggerAction(slot, name); return; }
+      const g = this.app.game;
+      const ui = this.app.ui;
+      if (name === 'jump') { if (g && g.jump) g.jump(); }
+      else if (name === 'horn') { if (g && g.ringBell) g.ringBell(); }
+      else if (name === 'camera') { if (g && g.cycleCamera) g.cycleCamera(); }
+      else if (name === 'pause') { if (ui && ui.togglePause) ui.togglePause(); }
+    }
+    dispose() {
+      clearInterval(this._tickTimer);
+      if (this.transport) this.transport.close();
+    }
+  }
+
+  /** Fase 10: UI gamepad penuh layar di HP (?mode=controller&room=<KODE>). */
+  class PhoneControllerUI {
+    constructor({ room, relayBase }) {
+      this.room = room || '';
+      this.relayBase = relayBase || '';
+      this.transport = null;
+      this.state = { steer: 0, throttle: 0, brake: 0, boost: 0 };
+      this.tilt = false;
+      this.tiltValue = 0;
+      this.latency = null;
+      this.connected = false;
+      this.lastSeen = 0;
+      this._stateTimer = null;
+      this._tickTimer = null;
+      this._lang = 'id';
+      this.clientId = 'c' + Math.random().toString(36).slice(2, 9);
+      this.slot = null;
+      this.characterId = 'kangwarung';
+      try {
+        const s = JSON.parse(localStorage.getItem('dmgp_f9_settings') || 'null');
+        if (s && s.lang === 'en') this._lang = 'en';
+      } catch (e) { /* ignore */ }
+    }
+    L(id, en) { return this._lang === 'en' ? en : id; }
+    mount() {
+      document.body.classList.add('dmgp-phone');
+      const style = document.createElement('style');
+      style.textContent = PHONE_CSS;
+      document.head.appendChild(style);
+      const root = document.createElement('div');
+      root.id = 'phone-pad';
+      root.innerHTML = `
+        <div class="pp-head">
+          <div class="pp-title">DMGP · ${this.L('Gamepad HP', 'Phone Gamepad')}</div>
+          <div class="pp-chip" id="pp-slot">P?</div>
+          <div class="pp-chip" id="pp-room">${this.L('Room', 'Room')} ${this.room || '—'}</div>
+          <div class="pp-chip off" id="pp-status">${this.L('Menunggu PC…', 'Waiting for PC…')}</div>
+          <div class="pp-chip" id="pp-lat">— ms</div>
+        </div>
+        <div class="pp-chars" id="pp-chars"></div>
+        <div class="pp-body">
+          <div class="pp-cluster pp-steer">
+            <button class="btn" id="pp-left" aria-label="Kiri">◀</button>
+            <button class="btn" id="pp-right" aria-label="Kanan">▶</button>
+            <button class="btn pp-small" id="pp-tilt">${this.L('Tilt', 'Tilt')}</button>
+          </div>
+          <div class="pp-cluster pp-pedals">
+            <button class="btn pp-big" id="pp-gas">GAS</button>
+            <button class="btn pp-big" id="pp-brake">${this.L('REM', 'BRAKE')}</button>
+            <div class="pp-actions">
+              <button class="btn pp-small" id="pp-boost">⚡ Boost</button>
+              <button class="btn pp-small" id="pp-jump">⤒ ${this.L('Lompat', 'Jump')}</button>
+              <button class="btn pp-small" id="pp-horn">🔔 ${this.L('Klakson', 'Horn')}</button>
+              <button class="btn pp-small" id="pp-camera">🎥 ${this.L('Kamera', 'Camera')}</button>
+              <button class="btn pp-small" id="pp-pause">⏸ ${this.L('Jeda', 'Pause')}</button>
+            </div>
+          </div>
+        </div>
+        <div class="pp-note">${this.L('Putar HP ke landscape untuk pengalaman terbaik', 'Rotate to landscape for best feel')}</div>`;
+      document.body.appendChild(root);
+      this.root = root;
+      this.el = {
+        status: root.querySelector('#pp-status'), lat: root.querySelector('#pp-lat'), slot: root.querySelector('#pp-slot'),
+        chars: root.querySelector('#pp-chars'),
+        tilt: root.querySelector('#pp-tilt'), left: root.querySelector('#pp-left'), right: root.querySelector('#pp-right'),
+        gas: root.querySelector('#pp-gas'), brake: root.querySelector('#pp-brake'), boost: root.querySelector('#pp-boost'),
+        jump: root.querySelector('#pp-jump'), horn: root.querySelector('#pp-horn'), camera: root.querySelector('#pp-camera'), pause: root.querySelector('#pp-pause')
+      };
+      // Fase 11: pilih karakter langsung dari HP
+      if (this.el.chars) {
+        this.el.chars.innerHTML = CHARACTER_ROSTER.map((c) =>
+          `<button class="btn pp-char${c.id === this.characterId ? ' is-active' : ''}" data-phone-char="${c.id}">${characterName(c, this._lang)}</button>`).join('');
+        this.el.chars.querySelectorAll('[data-phone-char]').forEach((b) => b.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          this._selectCharacter(b.getAttribute('data-phone-char'));
+        }));
+      }
+      this._updateSlotUI();
+      this._bind();
+      this._connect();
+    }
+    _press(el, down, up) {
+      if (!el) return;
+      const dn = (e) => { e.preventDefault(); el.classList.add('is-down'); try { el.setPointerCapture && el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } down(); };
+      const u = (e) => { e.preventDefault(); el.classList.remove('is-down'); up(); };
+      el.addEventListener('pointerdown', dn);
+      el.addEventListener('pointerup', u);
+      el.addEventListener('pointercancel', u);
+      el.addEventListener('pointerleave', u);
+    }
+    _bind() {
+      const s = this.state;
+      this._press(this.el.left, () => { if (!this.tilt) s.steer = -1; }, () => { if (!this.tilt) s.steer = 0; });
+      this._press(this.el.right, () => { if (!this.tilt) s.steer = 1; }, () => { if (!this.tilt) s.steer = 0; });
+      this._press(this.el.gas, () => { s.throttle = 1; }, () => { s.throttle = 0; });
+      this._press(this.el.brake, () => { s.brake = 1; }, () => { s.brake = 0; });
+      this._press(this.el.boost, () => { s.boost = 1; }, () => { s.boost = 0; });
+      const tap = (el, action) => {
+        if (!el) return;
+        el.addEventListener('pointerdown', (e) => {
+          e.preventDefault(); el.classList.add('is-down');
+          setTimeout(() => el.classList.remove('is-down'), 160);
+          this._action(action);
+        });
+      };
+      tap(this.el.jump, 'jump'); tap(this.el.horn, 'horn'); tap(this.el.camera, 'camera'); tap(this.el.pause, 'pause');
+      if (this.el.tilt) this.el.tilt.addEventListener('click', () => this._toggleTilt());
+      window.addEventListener('deviceorientation', (e) => {
+        if (!this.tilt || typeof e.gamma !== 'number') return;
+        const g = Math.max(-25, Math.min(25, e.gamma));
+        this.tiltValue = g / 25;
+      });
+    }
+    async _toggleTilt() {
+      if (!this.tilt) {
+        try {
+          if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+            const res = await DeviceOrientationEvent.requestPermission();
+            if (res !== 'granted') { this._flashStatus(this.L('Izin tilt ditolak', 'Tilt permission denied')); return; }
+          }
+        } catch (e) { /* lanjut */ }
+        this.tilt = true; this.state.steer = 0;
+        if (this.el.tilt) this.el.tilt.classList.add('is-active');
+        this._flashStatus(this.L('Tilt aktif', 'Tilt on'));
+      } else {
+        this.tilt = false; this.tiltValue = 0;
+        if (this.el.tilt) this.el.tilt.classList.remove('is-active');
+      }
+    }
+    _flashStatus(text) {
+      if (!this.el || !this.el.status) return;
+      this.el.status.textContent = text;
+      setTimeout(() => this._updateStatus(), 1200);
+    }
+    _selectCharacter(id) {
+      this.characterId = id;
+      if (this.el && this.el.chars) this.el.chars.querySelectorAll('[data-phone-char]').forEach((b) => b.classList.toggle('is-active', b.getAttribute('data-phone-char') === id));
+      if (this.transport && this.transport.ready) this.transport.send({ type: 'character', role: 'controller', clientId: this.clientId, id });
+      if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { /* ignore */ } }
+    }
+    _updateSlotUI() {
+      if (!this.el || !this.el.slot) return;
+      const colors = ['#ff8a3d', '#7fe4ff', '#8ef2a8', '#ffd166'];
+      if (this.slot === null) { this.el.slot.textContent = 'P?'; this.el.slot.style.color = '#ffe9cf'; }
+      else { this.el.slot.textContent = 'P' + (this.slot + 1); this.el.slot.style.color = colors[this.slot % colors.length]; }
+      if (this.el.chars) this.el.chars.querySelectorAll('[data-phone-char]').forEach((b) => b.classList.toggle('is-active', b.getAttribute('data-phone-char') === this.characterId));
+    }
+    _connect() {
+      if (!this.room) {
+        if (this.el && this.el.status) this.el.status.textContent = this.L('Room kosong — scan QR dari PC', 'No room — scan QR from PC');
+        return;
+      }
+      this.transport = new RoomTransport({
+        room: this.room, role: 'controller', relayBase: this.relayBase,
+        onMessage: (m) => this._onMessage(m),
+        onStatus: () => this._updateStatus()
+      });
+      this.transport.connect();
+      this._stateTimer = setInterval(() => this._sendState(), 50);
+      this._tickTimer = setInterval(() => this._tick(), 1000);
+      this._flashStatus(this.L('Menunggu PC…', 'Waiting for PC…'));
+    }
+    _tick() {
+      if (!this.transport) return;
+      if (this.transport.ready) {
+        this.transport.send({ type: 'hello', role: 'controller', clientId: this.clientId, ts: Date.now() });
+        this.transport.send({ type: 'ping', role: 'controller', clientId: this.clientId, t: Date.now() });
+      }
+      if (this.connected && Date.now() - this.lastSeen > 4000) { this.connected = false; this._updateStatus(); }
+    }
+    _sendState() {
+      if (!this.transport || !this.transport.ready) return;
+      const steer = this.tilt ? this.tiltValue : this.state.steer;
+      this.transport.send({
+        type: 'state', role: 'controller', clientId: this.clientId,
+        steer: +steer.toFixed(2), throttle: this.state.throttle, brake: this.state.brake, boost: this.state.boost
+      });
+    }
+    _action(name) {
+      if (this.transport && this.transport.ready) this.transport.send({ type: 'action', role: 'controller', clientId: this.clientId, action: name });
+      if (navigator.vibrate) { try { navigator.vibrate(15); } catch (e) { /* ignore */ } }
+    }
+    _onMessage(msg) {
+      if (!msg || typeof msg !== 'object') return;
+      // Abaikan pesan yang ditujukan ke clientId HP lain (slot/hello-ack/pong/full)
+      if (msg.clientId && msg.clientId !== this.clientId &&
+          (msg.type === 'slot' || msg.type === 'hello-ack' || msg.type === 'pong' || msg.type === 'full')) return;
+      if (msg.type === 'slot') {
+        this.slot = typeof msg.slot === 'number' ? msg.slot : this.slot;
+        if (msg.characterId) this.characterId = msg.characterId;
+        this.lastSeen = Date.now();
+        this._updateSlotUI();
+        return;
+      }
+      if (msg.type === 'full') { this._flashStatus(this.L('Room penuh (maks 4 pemain)', 'Room full (4 players max)')); return; }
+      if (msg.type === 'ping') {
+        this.lastSeen = Date.now();
+        if (!this.connected) { this.connected = true; this._updateStatus(); }
+        if (this.transport) this.transport.send({ type: 'pong', role: 'controller', clientId: this.clientId, t: msg.t });
+        return;
+      }
+      if (msg.type === 'pong') {
+        if (typeof msg.t === 'number') { this.latency = Math.max(0, Date.now() - msg.t); this._updateStatus(); }
+        return;
+      }
+      if (msg.role === 'host') {
+        this.lastSeen = Date.now();
+        if (!this.connected) { this.connected = true; this._updateStatus(); }
+      }
+    }
+    _updateStatus() {
+      if (!this.el) return;
+      const tr = this.transport ? this.transport.status : 'closed';
+      const ok = this.connected;
+      if (this.el.status) {
+        this.el.status.textContent = ok ? this.L('Terhubung', 'Connected')
+          : (tr === 'reconnecting' ? this.L('Menyambung ulang…', 'Reconnecting…') : this.L('Menunggu PC…', 'Waiting for PC…'));
+        this.el.status.className = 'pp-chip ' + (ok ? 'on' : 'off');
+      }
+      if (this.el.lat) this.el.lat.textContent = this.latency == null ? '— ms' : `${Math.round(this.latency)} ms`;
+    }
+    dispose() {
+      clearInterval(this._stateTimer); clearInterval(this._tickTimer);
+      if (this.transport) this.transport.close();
+      if (this.root && this.root.parentNode) this.root.parentNode.removeChild(this.root);
+    }
+  }
+
+  const PHONE_CSS = `
+    body.dmgp-phone { margin:0; overflow:hidden; background:#100a06; }
+    body.dmgp-phone #loading, body.dmgp-phone #toolbar, body.dmgp-phone #hud,
+    body.dmgp-phone #game-hud, body.dmgp-phone #viewport, body.dmgp-phone #photo-ui,
+    body.dmgp-phone #ui-root, body.dmgp-phone #gh-toast, body.dmgp-phone #speedlines { display:none !important; }
+    #phone-pad { position:fixed; inset:0; z-index:2147483000; display:flex; flex-direction:column;
+      font-family:"Segoe UI",system-ui,sans-serif; color:#ffe9cf; touch-action:none; user-select:none;
+      -webkit-user-select:none; -webkit-touch-callout:none; background:radial-gradient(ellipse at 50% 0%,#24150b,#0c0805 70%); }
+    #phone-pad .pp-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:max(10px,env(safe-area-inset-top)) 14px 8px; font-size:12px; }
+    #phone-pad .pp-title { font-weight:700; letter-spacing:1px; color:#ffb066; }
+    #phone-pad .pp-chip { font:11px ui-monospace,Consolas,monospace; padding:5px 10px; border-radius:999px; border:1px solid rgba(255,180,90,.3); background:rgba(12,8,5,.6); }
+    #phone-pad .pp-chip.on { color:#8ef2a8; border-color:rgba(142,242,168,.45); }
+    #phone-pad .pp-chip.off { color:#ff9d7a; border-color:rgba(255,157,122,.45); }
+    #phone-pad .pp-chars { display:flex; gap:5px; padding:0 14px 4px; overflow-x:auto; }
+    #phone-pad .pp-chars .pp-char { flex:0 0 auto; padding:6px 9px; font-size:10px; border-radius:10px; }
+    #phone-pad .pp-chars .pp-char.is-active { background:linear-gradient(180deg,#ffa03c,#ff6e14); color:#1a0d05; }
+    #phone-pad .pp-body { flex:1; display:flex; justify-content:space-between; align-items:center; gap:12px; padding:6px 16px calc(14px + env(safe-area-inset-bottom)); }
+    #phone-pad .pp-cluster { display:grid; gap:10px; }
+    #phone-pad .pp-steer { grid-template-columns:1fr 1fr; align-items:end; }
+    #phone-pad .pp-steer button { width:120px; height:120px; border-radius:26px; font-size:44px; }
+    #phone-pad .pp-pedals { grid-template-columns:1fr 1fr; justify-items:end; }
+    #phone-pad .pp-actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; max-width:260px; }
+    #phone-pad button.btn { border:1px solid rgba(255,200,130,.42); background:rgba(28,18,10,.65); color:#ffe9cf; font:700 13px "Segoe UI",system-ui,sans-serif; border-radius:20px; padding:12px 14px; touch-action:none; cursor:pointer; }
+    #phone-pad button.btn:active, #phone-pad button.btn.is-down { background:rgba(255,138,61,.75); color:#1a0d05; transform:scale(.96); }
+    #phone-pad button.btn.is-active { background:linear-gradient(180deg,#8ef2a8,#3ac46a); color:#06210e; }
+    #phone-pad .pp-big { width:116px; height:116px; border-radius:999px; font-size:18px; }
+    #phone-pad .pp-small { font-size:11px; padding:10px 12px; border-radius:14px; }
+    #phone-pad .pp-note { text-align:center; font-size:10px; color:#b98f68; padding:0 10px 8px; }
+    @media (orientation:portrait) {
+      #phone-pad .pp-steer button { width:96px; height:96px; }
+      #phone-pad .pp-big { width:88px; height:88px; }
+    }`;
+
+  /* ============================================================================
+     [MODULE 4] RENDERER MANAGER
+     - Deteksi WebGPU (navigator.gpu + requestAdapter)
+     - Utama: WebGPURenderer (three/webgpu)
+     - Fallback 1: WebGLRenderer klasik (antialias, ACES, SRGB, shadow map)
+     - Fallback 2: WebGPURenderer dengan { forceWebGL: true } (backend WebGL2)
+     - Dynamic Resolution Scaling (min 0.65)
+     - disposeObject() untuk pembersihan memori GPU
+     ============================================================================ */
+  class RendererManager {
+    constructor(canvas, preset) {
+      this.canvas = canvas;
+      this.preset = preset;
+      this.renderer = null;
+      this.backend = 'unknown';      // 'webgpu' | 'webgl2'
+      this.isWebGPU = false;
+      this.classicModule = null;     // three.module.js bila pakai WebGLRenderer klasik
+      this.resolutionScale = 1;
+      this.fps = 0;
+      this.dynamicResEnabled = Config.DYNAMIC_RESOLUTION;
+      this._basePixelRatio = 1;
+      this._width = window.innerWidth;
+      this._height = window.innerHeight;
+      this._frames = 0;
+      this._sampleTime = 0;
+      this._cooldown = 0;
+      this._onResize = () => this.resize();
+    }
+
+    /** Cek dukungan WebGPU: API ada DAN adapter bisa diminta. */
+    static async detectWebGPU() {
+      if (typeof navigator === 'undefined' || !navigator.gpu || typeof navigator.gpu.requestAdapter !== 'function') {
+        return false;
+      }
+      try {
+        // requestAdapter() tanpa opsi: powerPreference diabaikan browser modern.
+        const adapter = await navigator.gpu.requestAdapter();
+        return !!adapter;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    async init() {
+      const webgpuAvailable = await RendererManager.detectWebGPU();
+
+      // --- 1) WebGPU ---
+      if (webgpuAvailable) {
+        try {
+          const renderer = new THREE.WebGPURenderer({
+            canvas: this.canvas,
+            antialias: true,
+            alpha: false,
+            powerPreference: 'high-performance'
+          });
+          await renderer.init();
+          this.renderer = renderer;
+          this.backend = 'webgpu';
+          this.isWebGPU = true;
+        } catch (err) {
+          console.warn(`[RendererManager] WebGPURenderer gagal (${err.message}) — coba WebGL2.`);
+          this.renderer = null;
+        }
+      }
+
+      // --- 2) WebGLRenderer klasik ---
+      if (!this.renderer) {
+        try {
+          const gl = await import('three-gl');
+          const renderer = new gl.WebGLRenderer({
+            canvas: this.canvas,
+            antialias: true,
+            alpha: false,
+            stencil: false,
+            powerPreference: 'high-performance'
+          });
+          this.renderer = renderer;
+          this.classicModule = gl;
+          this.backend = 'webgl2';
+        } catch (err) {
+          console.warn(`[RendererManager] WebGLRenderer gagal (${err.message}) — pakai WebGPURenderer forceWebGL.`);
+          this.renderer = null;
+        }
+      }
+
+      // --- 3) Upaya terakhir: WebGPURenderer di atas backend WebGL2 ---
+      if (!this.renderer) {
+        const renderer = new THREE.WebGPURenderer({
+          canvas: this.canvas,
+          antialias: true,
+          alpha: false,
+          forceWebGL: true
+        });
+        await renderer.init();
+        this.renderer = renderer;
+        this.backend = 'webgl2';
+      }
+
+      this._configure();
+      this.resize();
+      window.addEventListener('resize', this._onResize);
+      window.addEventListener('orientationchange', this._onResize);
+      return this.renderer;
+    }
+
+    _configure() {
+      const r = this.renderer;
+      if (typeof r.setClearColor === 'function') r.setClearColor(0x120b08, 1);
+      r.toneMapping = THREE.ACESFilmicToneMapping;
+      r.toneMappingExposure = 1.05;
+      r.outputColorSpace = THREE.SRGBColorSpace;
+      if (r.shadowMap) {
+        r.shadowMap.enabled = true;
+        // Catatan: PCFSoftShadowMap sudah dihapus di three r188.
+        // Kualitas bayangan diatur lewat preset.shadowMapSize (resolusi map).
+        r.shadowMap.type = THREE.PCFShadowMap;
+      }
+      this._basePixelRatio = Math.min(window.devicePixelRatio || 1, this.preset.maxPixelRatio);
+    }
+
+    /** Terapkan skala render ke devicePixelRatio + ukuran canvas. */
+    _applyPixelRatio() {
+      if (!this.renderer) return;
+      this.renderer.setPixelRatio(this._basePixelRatio * this.resolutionScale);
+      this.renderer.setSize(this._width, this._height, false);
+    }
+
+    resize() {
+      if (!this.renderer) return;
+      this._width = Math.max(1, window.innerWidth);
+      this._height = Math.max(1, window.innerHeight);
+      this._applyPixelRatio();
+    }
+
+    setResolutionScale(scale) {
+      const c = Config.DYNAMIC_RES;
+      const next = Math.min(c.max, Math.max(c.min, scale));
+      if (Math.abs(next - this.resolutionScale) < 0.005) return;
+      this.resolutionScale = next;
+      this._applyPixelRatio();
+    }
+
+    /**
+     * Dipanggil setiap frame. Mengukur FPS rata-rata per jendela sampel, lalu
+     * menurunkan/menaikkan skala render secara bertahap (dengan cooldown).
+     */
+    tick(dt) {
+      if (!dt || dt <= 0) return;
+      this._frames++;
+      this._sampleTime += dt;
+      if (this._cooldown > 0) this._cooldown = Math.max(0, this._cooldown - dt);
+
+      if (this._sampleTime < Config.DYNAMIC_RES.sampleWindow) return;
+
+      const fps = this._frames / this._sampleTime;
+      this.fps = this.fps > 0 ? (this.fps * 0.35 + fps * 0.65) : fps;
+      this._frames = 0;
+      this._sampleTime = 0;
+
+      if (!this.dynamicResEnabled || this._cooldown > 0) return;
+
+      const c = Config.DYNAMIC_RES;
+      if (fps < c.fpsDown && this.resolutionScale > c.min) {
+        this.setResolutionScale(this.resolutionScale - c.stepDown);
+        this._cooldown = c.cooldown;
+      } else if (fps > c.fpsUp && this.resolutionScale < c.max) {
+        this.setResolutionScale(this.resolutionScale + c.stepUp);
+        this._cooldown = c.cooldown;
+      }
+    }
+
+    toggleDynamicResolution() {
+      this.dynamicResEnabled = !this.dynamicResEnabled;
+      return this.dynamicResEnabled;
+    }
+
+    /** Pembantu kompilasi: dipakai GameApp untuk pre-kompilasi shader. */
+    async compileAsync(scene, camera) {
+      const r = this.renderer;
+      if (typeof r.compileAsync === 'function') {
+        await r.compileAsync(scene, camera);
+      } else if (typeof r.compile === 'function') {
+        r.compile(scene, camera);
+      }
+    }
+
+    disposeObject(obj) {
+      objectDisposer.disposeObject(obj);
+    }
+
+    dispose() {
+      window.removeEventListener('resize', this._onResize);
+      window.removeEventListener('orientationchange', this._onResize);
+      if (this.renderer) {
+        this.renderer.setAnimationLoop(null);
+        if (typeof this.renderer.dispose === 'function') this.renderer.dispose();
+      }
+    }
+  }
+
+  /* ============================================================================
+     [MODULE 5] LOADING SCREEN — bertema kampung, progress nyata, tips lucu
+     ============================================================================ */
+  class LoadingScreen {
+    constructor() {
+      this.root = document.getElementById('loading');
+      this.fill = document.getElementById('ls-bar-fill');
+      this.stageEl = document.getElementById('ls-stage');
+      this.tipEl = document.getElementById('ls-tip');
+      this.errorEl = document.getElementById('ls-error');
+
+      this.tips = [
+        'Rem depan terlalu keras? Siap-siap salto depan Warung Madura!',
+        'Dengkul mentok stang itu bukan aib — itu aerodinamika rakyat.',
+        'Dikejar anjing kampung? Santai, pakai gigi satu, jangan panik.',
+        'Es teh manis di pos ronda menambah stamina 12%. Ini riset mandiri.',
+        'Helm itu wajib. Bukan buat gaya. Serius, pakai helm.',
+        'Jalan kampung abis hujan: licin, dramatis, sekaligus arena drift.',
+        'Klakson panjang itu sapaan. Klakson tiga kali itu tanda sayang.',
+        'Karet bekas di belakang gorengan bisa jadi pintu masuk garasi darurat.',
+        'Seorang anak SD bisa salip kamu di tikungan. Terima takdirnya.'
+      ];
+      this._tipIndex = -1;
+      this._tipTimer = null;
+      this._progress = 0;
+    }
+
+    startTips() {
+      this._showNextTip();
+      this._tipTimer = setInterval(() => this._showNextTip(), 3600);
+    }
+
+    _showNextTip() {
+      this._tipIndex = (this._tipIndex + 1) % this.tips.length;
+      const text = this.tips[this._tipIndex];
+      this.tipEl.classList.add('is-fading');
+      setTimeout(() => {
+        this.tipEl.textContent = text;
+        this.tipEl.classList.remove('is-fading');
+      }, 220);
+    }
+
+    /** @param {number} value 0..1 @param {string} [stageText] */
+    setProgress(value, stageText) {
+      this._progress = Math.min(1, Math.max(0, value));
+      this.fill.style.width = `${(this._progress * 100).toFixed(1)}%`;
+      if (stageText) {
+        this.stageEl.textContent = `${Math.round(this._progress * 100)}% — ${stageText}`;
+      }
+    }
+
+    showError(message) {
+      this.errorEl.textContent = message;
+      this.errorEl.classList.add('is-visible');
+    }
+
+    async finish() {
+      if (this._tipTimer) clearInterval(this._tipTimer);
+      this.root.classList.add('is-hidden');
+      await new Promise((resolve) => setTimeout(resolve, 720));
+      this.root.style.display = 'none';
+    }
+  }
+
+  /* ============================================================================
+     [MODULE 6] PROCEDURAL TEXTURE HELPERS (fallback AssetManager)
+     ============================================================================ */
+  function createCanvasTexture(size, draw, options = {}) {
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    draw(ctx, size);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    if (options.repeat) tex.repeat.set(options.repeat[0], options.repeat[1]);
+    tex.colorSpace = options.srgb === false ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+    if (options.anisotropy) tex.anisotropy = options.anisotropy;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function drawAsphalt(ctx, s) {
+    ctx.fillStyle = '#2b2119';
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 2600; i++) {
+      const x = Math.random() * s;
+      const y = Math.random() * s;
+      const r = Math.random() * 2.2 + 0.4;
+      const shade = Math.random();
+      ctx.fillStyle = shade > 0.6
+        ? 'rgba(90, 72, 52, 0.35)'
+        : shade > 0.3 ? 'rgba(20, 14, 10, 0.4)' : 'rgba(60, 46, 32, 0.25)';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const cells = 4;
+    const step = s / cells;
+    ctx.strokeStyle = 'rgba(14, 9, 6, 0.55)';
+    ctx.lineWidth = Math.max(2, s / 340);
+    for (let i = 1; i < cells; i++) {
+      ctx.beginPath(); ctx.moveTo(i * step, 0); ctx.lineTo(i * step, s); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i * step); ctx.lineTo(s, i * step); ctx.stroke();
+    }
+  }
+
+  function drawRoughness(ctx, s) {
+    ctx.fillStyle = '#8c8c8c';
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 2200; i++) {
+      const x = Math.random() * s;
+      const y = Math.random() * s;
+      const r = Math.random() * 3 + 0.5;
+      const g = Math.floor(120 + Math.random() * 100);
+      ctx.fillStyle = `rgba(${g}, ${g}, ${g}, 0.35)`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawEmissiveBand(ctx, s) {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, s, s);
+    const grd = ctx.createLinearGradient(0, 0, 0, s);
+    grd.addColorStop(0.42, 'rgba(0,0,0,0)');
+    grd.addColorStop(0.5, 'rgba(255,180,70,0.85)');
+    grd.addColorStop(0.58, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, s, s);
+  }
+
+  /** Latar langit kampung senja sebagai equirectangular environment untuk refleksi PBR. */
+  function createDuskEnvironment() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    const grd = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    grd.addColorStop(0.0, '#1a0d18');
+    grd.addColorStop(0.42, '#5d2712');
+    grd.addColorStop(0.58, '#c9591b');
+    grd.addColorStop(0.72, '#6b2f12');
+    grd.addColorStop(1.0, '#150b07');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const sun = ctx.createRadialGradient(150, 150, 4, 150, 150, 90);
+    sun.addColorStop(0, 'rgba(255, 226, 160, 1)');
+    sun.addColorStop(0.35, 'rgba(255, 150, 60, 0.55)');
+    sun.addColorStop(1, 'rgba(255, 120, 40, 0)');
+    ctx.fillStyle = sun;
+    ctx.fillRect(40, 40, 220, 220);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  /* ============================================================================
+     [MODULE 7] GAME APP — orkestrasi boot, scene uji, loop render, HUD
+     ============================================================================ */
+  class GameApp {
+    constructor() {
+      this.preset = resolveGraphicsPreset();
+      this.loading = new LoadingScreen();
+      this.sceneName = 'test';
+      this.arenaId = DEFAULT_ARENA_ID;
+      this.multiplayer = null;
+      this._baseNpcLod = 0;
+      this.timeOfDay = 'sore';
+      this.pbr = null;
+      this.library = null;
+      this.postfx = null;
+      this.sky = null;
+      this.gallery = null;
+      this.village = null;
+      this.flycam = null;
+      this._hotspots = null;
+      this._testScene = null;
+      this._testCamera = null;
+      this.assets = null;
+      this.rm = null;
+      this.canvas = null;
+      this.scene = null;
+      this.camera = null;
+      this._lastTime = 0;
+      this.spinner = null;
+      this._hudTimer = 0;
+      this._elapsed = 0;
+      this._hud = {
+        renderer: document.getElementById('hud-renderer'),
+        fps: document.getElementById('hud-fps'),
+        res: document.getElementById('hud-res'),
+        preset: document.getElementById('hud-preset'),
+        assets: document.getElementById('hud-assets'),
+        postfx: document.getElementById('hud-postfx'),
+        texres: document.getElementById('hud-texres'),
+        tod: document.getElementById('hud-tod')
+      };
+    }
+
+    /* ------------------------------- BOOT ------------------------------- */
+    async boot() {
+      const L = this.loading;
+      L.startTips();
+
+      L.setProgress(0.05, 'Menyiapkan viewport...');
+      const viewport = document.getElementById('viewport');
+      const canvas = document.createElement('canvas');
+      canvas.id = 'game-canvas';
+      canvas.setAttribute('aria-label', Config.GAME_TITLE);
+      viewport.appendChild(canvas);
+      this.canvas = canvas;
+
+      L.setProgress(0.12, 'Inisialisasi renderer (deteksi WebGPU)...');
+      this.rm = new RendererManager(canvas, this.preset);
+      await this.rm.init();
+      L.setProgress(0.32, `Backend aktif: ${this.backendLabel()}`);
+
+      // --- FASE 2: generator PBR prosedural + library material + post-processing ---
+      const aniso = this.resolveAnisotropy();
+      this.pbr = new ProceduralPBRGenerator({
+        sizeByPreset: (key) => (key === 'high' ? 1024 : 512),
+        presetKey: this.preset.key,
+        anisotropy: aniso
+      });
+      this.library = new MaterialLibrary({ generator: this.pbr, anisotropy: aniso });
+      this.postfx = new PostFXManager({ renderer: this.rm.renderer, rm: this.rm });
+      this.postfx.init(null, null);
+      this.postfx.setTimeOfDay(this.timeOfDay);
+
+      this.assets = new AssetManager(Config);
+      L.setProgress(0.42, 'Cek manifest Cloudflare R2...');
+      await this.assets.loadManifest();
+
+      L.setProgress(0.56, 'Build scene uji + tekstur PBR prosedural...');
+      await this.buildTestScene();
+      this._testScene = this.scene;
+      this._testCamera = this.camera;
+
+      L.setProgress(0.64, 'Langit atmosferik + cuaca + IBL...');
+      this.sky = new SkyWeatherIBLManager({
+        rm: this.rm,
+        preset: this.preset,
+        particleBudget: this.preset.particleBudget
+      });
+      this.sky.attach(this.scene, this.camera);
+      this.sky.setTimePreset('sore', true);
+      // contoh GI bounce hangat (siap dipakai di gang sempit / Warung Madura)
+      this.sky.createBounceLight({ position: [2.6, 1.3, 1.8], color: 0xff8a3a, intensity: 8, distance: 13 });
+
+      L.setProgress(0.70, 'Pipeline post-processing (bloom, AO, grading)...');
+      await this.postfx.build(this.scene, this.camera);
+      this.setStatus(`Siap - postfx=${this.postfx.mode} - ${this.pbr.resolution}px`);
+
+      L.setProgress(0.80, 'Pre-kompilasi shader (compileAsync)...');
+      await this.precompileShaders();
+
+      L.setProgress(0.92, 'Memasang HUD dan loop render...');
+      this.attachUIHooks();
+      this.updateHud();
+      document.getElementById('toolbar').classList.add('is-visible');
+
+      L.setProgress(1.0, 'Siap! Gas dengkul...');
+      await new Promise((resolve) => setTimeout(resolve, 260));
+      await L.finish();
+      document.getElementById('hud').classList.add('is-visible');
+
+      this.rm.renderer.setAnimationLoop(() => this.frame());
+
+      window.__DENGKUL__ = this;
+      console.info(`[DengkulMentokGP] Fase 2 siap - backend=${this.backendLabel()} - preset=${this.preset.label} - postfx=${this.postfx.mode}`);
+    }
+
+    backendLabel() {
+      return this.rm && this.rm.isWebGPU ? 'WebGPU' : 'WebGL2';
+    }
+
+    /** Anisotropi aman untuk WebGPU: capabilities.getMaxAnisotropy bisa tidak ada. */
+    resolveAnisotropy() {
+      const r = this.rm && this.rm.renderer;
+      let max = 8;
+      try {
+        const caps = r && r.capabilities;
+        if (caps && typeof caps.getMaxAnisotropy === 'function') {
+          max = caps.getMaxAnisotropy() || 8;
+        }
+      } catch (err) {
+        max = 8;
+      }
+      return Math.max(1, Math.min(16, max));
+    }
+
+    setStatus(text) {
+      const el = document.getElementById('tb-status');
+      if (el) el.textContent = text || '';
+    }
+
+    /* --------------------- FASE 2: SWITCH SCENE / PRESET --------------------- */
+    async switchScene(name, opts = {}) {
+      if (!name) return;
+      const arenaId = (opts && opts.arena) || this.arenaId || DEFAULT_ARENA_ID;
+      if (name !== 'village' && name === this.sceneName) return;
+      if (name === 'village' && !opts.force && this.sceneName === 'village' && this.village && this.village.arenaId === arenaId) return;
+
+      if (name === 'village') {
+        this.setStatus('Membangun dunia kampung...');
+        // bersihkan runtime arena lama agar tidak ada memory leak / game yatim
+        if (this.multiplayer) { this.multiplayer.dispose(); this.multiplayer = null; }
+        if (this.game) { this.game.dispose(); this.game = null; }
+        this.race = null; this.physics = null;
+        document.getElementById('game-hud').classList.remove('is-visible');
+        const ph = document.getElementById('photo-ui'); if (ph) ph.classList.remove('is-visible');
+        if (this.flycam) { this.flycam.dispose(); this.flycam = null; }
+        if (this.village) { this.village.dispose(); this.village = null; }
+        if (this.gallery) { this.gallery.dispose(); this.gallery = null; }
+        this._baseNpcLod = 0;
+        this.sceneName = 'village';
+        this.arenaId = arenaId;
+        const arena = ARENA_BY_ID[arenaId] || ARENAS[0];
+        try {
+          const scene = new THREE.Scene();
+          // near 0.25 + far 1200 → presisi depth buffer cukup (anti z-fighting jarak jauh)
+          const camera = new THREE.PerspectiveCamera(62, window.innerWidth / Math.max(1, window.innerHeight), 0.25, 1200);
+          this.village = new VillageWorldBuilder({ library: this.library, preset: this.preset, sky: this.sky, arena });
+          this.village.build();
+          scene.add(this.village.group);
+          this.scene = scene;
+          this.camera = camera;
+          if (this.sky) this.sky.attach(scene, camera);
+          await this.postfx.build(scene, camera);
+          this.flycam = new FlyCamera({ camera, speed: 16 });
+          this._hotspots = this.village.getHotspots();
+          this.flycam.setView(this._hotspots.gapura.position, this._hotspots.gapura.target);
+          this.flycam.enabled = false;      // Fase 8: kamera dipegang GameController
+          this.setupGameplay();
+          if (arena.sky) this.setSkyPreset(arena.sky);
+          if (arena.weather) this.setWeather(arena.weather);
+          document.getElementById('tb-hotspots').classList.add('is-visible');
+          document.getElementById('tb-race').classList.add('is-visible');
+          this.precompileShaders();
+          this.setStatus(`Arena ${arena.name} - loop ${this.village.length.toFixed(0)} m - ${this.pbr.resolution}px`);
+        } catch (err) {
+          console.error('[GameApp] Dunia gagal:', err);
+          this.setStatus(`Dunia gagal: ${err.message}`);
+        }
+        return;
+      }
+
+      // keluar dari dunia kampung
+      if (this.multiplayer) { this.multiplayer.dispose(); this.multiplayer = null; }
+
+      // keluar dari dunia kampung
+      if (this.game) { this.game.dispose(); this.game = null; }
+      this.race = null; this.physics = null;
+      document.getElementById('game-hud').classList.remove('is-visible');
+      const ph = document.getElementById('photo-ui'); if (ph) ph.classList.remove('is-visible');
+      if (this.ui && this.ui.el) {
+        this.ui.el.hud.classList.remove('is-visible');
+        this.ui.toggleSettings(false);
+      }
+      if (this.flycam) { this.flycam.dispose(); this.flycam = null; }
+      if (this.village) { this.village.dispose(); this.village = null; }
+      document.getElementById('tb-hotspots').classList.remove('is-visible');
+      document.getElementById('tb-race').classList.remove('is-visible');
+
+      if (name === 'gallery') {
+        this.setStatus('Membangun galeri material...');
+        this.sceneName = 'gallery';
+        if (this.gallery) {
+          this.gallery.dispose();
+          this.gallery = null;
+        }
+        try {
+          this.gallery = await buildGalleryScene({
+            library: this.library,
+            onProgress: (i, total, label) => this.setStatus(`Material ${i}/${total}: ${label}`)
+          });
+          this.scene = this.gallery.scene;
+          this.camera = this.gallery.camera;
+          if (this.sky) this.sky.attach(this.scene, this.camera);
+          await this.postfx.build(this.scene, this.camera);
+          this.precompileShaders();
+          this.setStatus(`Galeri siap - ${this.gallery.itemCount} material - ${this.pbr.resolution}px - postfx=${this.postfx.mode}`);
+        } catch (err) {
+          console.error('[GameApp] Galeri gagal:', err);
+          this.setStatus(`Galeri gagal: ${err.message}`);
+        }
+        return;
+      }
+
+      this.sceneName = 'test';
+      if (this.gallery) {
+        this.gallery.dispose();
+        this.gallery = null;
+      }
+      this.scene = this._testScene;
+      this.camera = this._testCamera;
+      if (this.sky) this.sky.attach(this.scene, this.camera);
+      await this.postfx.build(this.scene, this.camera);
+      this.precompileShaders();
+      this.setStatus(`Scene uji Fase 1 - ${this.pbr.resolution}px - postfx=${this.postfx.mode}`);
+    }
+
+    /** Ganti preset grafis: regenerasi semua tekstur PBR di resolusi baru. */
+    async applyPreset(key) {
+      const def = Config.GRAPHICS_PRESETS[key];
+      if (!def) return;
+      this.preset = { key, ...def };
+      this.rm.preset = this.preset;
+      this.rm._configure();
+      this.rm.resize();
+
+      this.pbr.regenerateForPreset(key);
+      this.library.dispose();
+
+      if (this.sceneName === 'gallery') {
+        if (this.gallery) {
+          this.gallery.dispose();
+          this.gallery = null;
+        }
+        this.sceneName = 'test';
+        await this.switchScene('gallery');
+      } else {
+        this.setStatus(`Preset ${def.label} - tekstur PBR ${this.pbr.resolution}px`);
+      }
+      this.updateHud();
+    }
+
+    setTimeOfDay(name) {
+      if (!TIME_OF_DAY[name]) return;
+      this.timeOfDay = name;
+      if (this.postfx) this.postfx.setTimeOfDay(name);
+    }
+
+    /* ====================== FASE 8: GAMEPLAY & BALAP ====================== */
+    setupGameplay() {
+      const rig = this.village.playerRig;
+      if (!rig) return;
+      rig.manual = true;
+      rig.autoPilot = false;
+      this.game = new GameController({
+        app: this, village: this.village, rig, physics: null, camera: this.camera,
+        postfx: this.postfx, sky: this.sky, flycam: this.flycam
+      });
+      this.race = new RaceAndAIManager({
+        village: this.village, rig, game: this.game, camera: this.camera, physics: null,
+        arenaId: this.arenaId
+      });
+      this.race.build();                         // bendera ikut menambah collider
+      this.physics = new PhysicsEngine({ village: this.village });
+      this.game.physics = this.physics;
+      this.race.physics = this.physics;
+      this.game.race = this.race;
+      this.game.reset(true);
+      document.getElementById('game-hud').classList.add('is-visible');
+      this.bindPhotoUI();
+      // ---- FASE 9: audio 3D + UI (menu diorama, HUD, settings, F3) ----
+      if (!this.audio) this.audio = new SpatialAudioEngine({ app: this });
+      if (!this.ui) {
+        this.ui = new UIManager({ app: this });
+        this.ui.mount();
+      }
+      // ---- FASE 10: QR remote phone controller ----
+      if (!this.qr) {
+        this.qr = new QRControllerManager({ app: this });
+        this.qr.init();
+      }
+      // ---- FASE 11: multiplayer offline / split-screen / gamepad ----
+      if (!this.multiplayer) {
+        this.multiplayer = new MultiplayerManager({ app: this });
+      } else {
+        this.multiplayer.attachPrimary();
+      }
+      // pastikan rig P1 di menu memakai karakter tersimpan (roster)
+      if (this.ui && this.ui.settings && this.ui.settings.roster && this.ui.settings.roster[0]) {
+        try { this.multiplayer.setCharacter(0, this.ui.settings.roster[0]); } catch (e) { /* ignore */ }
+      }
+      this.audio.setNight(this.village.night || 0);
+      this.audio.setWeather(this.sky ? this.sky.weatherName : 'cerah');
+      this.ui.showMenu();
+      // AudioContext hanya boleh dibuat setelah gestur pengguna (satu listener global, tidak menumpuk saat ganti arena)
+      if (this.audio && !this.audio.ready) {
+        if (!this._kickAudio) {
+          this._kickAudio = () => {
+            if (this.audio) this.audio.init();
+            window.removeEventListener('pointerdown', this._kickAudio);
+            window.removeEventListener('keydown', this._kickAudio);
+            this._kickAudio = null;
+          };
+          window.addEventListener('pointerdown', this._kickAudio);
+          window.addEventListener('keydown', this._kickAudio);
+        }
+      }
+      if (this.ui._pendingStart) {
+        const kind = this.ui._pendingStart;
+        setTimeout(() => this.ui.startGame(kind), 350);
+      }
+      console.info('[DengkulMentokGP] Fase 11 siap: split-screen 2-4 pemain + 6 karakter + 4 arena');
+    }
+
+    bindPhotoUI() {
+      const fov = document.getElementById('ph-fov');
+      const fovV = document.getElementById('ph-fov-v');
+      const dof = document.getElementById('ph-dof');
+      const dofV = document.getElementById('ph-dof-v');
+      if (fov) fov.addEventListener('input', () => {
+        const v = parseFloat(fov.value);
+        if (this.camera) { this.camera.fov = v; this.camera.updateProjectionMatrix(); }
+        if (fovV) fovV.textContent = `${Math.round(v)}°`;
+      });
+      if (dof) dof.addEventListener('input', () => {
+        const v = parseFloat(dof.value);
+        if (this.postfx && this.postfx.setDof) this.postfx.setDof(v, 6.5);
+        if (dofV) dofV.textContent = v.toFixed(2);
+      });
+      document.querySelectorAll('[data-photo-sky]').forEach((b) => b.addEventListener('click', () => {
+        this.setSkyPreset(b.dataset.photoSky);
+      }));
+      document.querySelectorAll('[data-photo-weather]').forEach((b) => b.addEventListener('click', () => {
+        this.setWeather(b.dataset.photoWeather);
+      }));
+      const save = document.getElementById('ph-save');
+      if (save) save.addEventListener('click', () => this.savePhotoPNG());
+      const exit = document.getElementById('ph-exit');
+      if (exit) exit.addEventListener('click', () => { if (this.game) this.game.togglePhoto(false); });
+    }
+
+    /** Simpan PNG resolusi tinggi (2x pixel ratio, render ulang 1 frame lalu toDataURL). */
+    savePhotoPNG() {
+      const rm = this.rm;
+      const r = rm.renderer;
+      const prev = r.getPixelRatio ? r.getPixelRatio() : 1;
+      try {
+        r.setPixelRatio(Math.min(3, prev * 2));
+        rm.resize();
+        if (this.postfx && this.postfx.resize) this.postfx.resize();
+        this.frame();                                  // render ulang frame beku
+        const url = r.domElement.toDataURL('image/png');
+        const a = document.createElement('a');
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+        a.href = url;
+        a.download = `dengkul-photo-${stamp}.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.__LAST_PHOTO__ = { w: r.domElement.width, h: r.domElement.height, bytes: url.length };
+        this.setStatus(`Foto tersimpan ${r.domElement.width}x${r.domElement.height} PNG`);
+        if (this.game) this.game.toast('Foto PNG tersimpan', 1500);
+      } catch (err) {
+        console.warn('[GameApp] gagal simpan foto:', err);
+      } finally {
+        r.setPixelRatio(prev);
+        rm.resize();
+        if (this.postfx && this.postfx.resize) this.postfx.resize();
+      }
+    }
+
+    /* -------------------- FASE 3: LANGIT, WAKTU, CUACA -------------------- */
+    setSkyPreset(name) {
+      if (!this.sky) return;
+      const map = { pagi: 'pagi', siang: 'siang', sore: 'sore', malam: 'malam' };
+      this.sky.setAuto(false);
+      this.sky.setTimePreset(name);
+      this.setTimeOfDay(map[name] || 'sore');
+      this.setStatus(`Waktu: ${name} (transisi mulus)`);
+    }
+
+    setSkyHour(hour, instant = false) {
+      if (!this.sky) return;
+      this.sky.setAuto(false);
+      this.sky.setHour(hour, instant);
+      const grade = hour < 6.2 || hour > 18.6 ? 'malam'
+        : hour < 10 ? 'pagi'
+        : hour < 15.5 ? 'siang'
+        : 'sore';
+      this.setTimeOfDay(grade);
+    }
+
+    setWeather(name) {
+      if (!this.sky) return;
+      this.sky.setWeather(name);
+      this.setStatus(`Cuaca: ${name}`);
+    }
+
+    gotoHotspot(name) {
+      const hs = this._hotspots && this._hotspots[name];
+      if (!hs || !this.flycam) return;
+      // Fase 8: tombol hotspot = masuk Photo Mode di sudut itu (dunia beku)
+      if (this.game) this.game.togglePhoto(true);
+      this.flycam.setView(hs.position, hs.target);
+      this.setStatus(`Photo Mode: ${name}`);
+    }
+
+    /* --------------------------- SCENE UJI FASE 1 --------------------------- */
+    async buildTestScene() {
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x150c07);
+      scene.fog = new THREE.Fog(0x150c07, 20, 62);
+      scene.environment = createDuskEnvironment();
+
+      const camera = new THREE.PerspectiveCamera(52, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 220);
+      camera.position.set(0, 3.05, 6.4);
+      camera.lookAt(0, 0.95, 0);
+
+      this.scene = scene;
+      this.camera = camera;
+
+      // --- Lantai uji, tekstur dibuat lewat AssetManager.loadTextureSet (jalur prosedural) ---
+      const texSize = this.preset.textureSize;
+      const floorTex = await this.assets.loadTextureSet('phase1_floor', () => ({
+        map: createCanvasTexture(texSize, drawAsphalt, { repeat: [4, 4], anisotropy: this.preset.anisotropy }),
+        roughnessMap: createCanvasTexture(texSize, drawRoughness, { repeat: [4, 4], srgb: false })
+      }));
+
+      const floorMat = new THREE.MeshStandardMaterial({
+        map: floorTex.map || null,
+        roughnessMap: floorTex.roughnessMap || null,
+        roughness: 0.92,
+        metalness: 0.06
+      });
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 90, 1, 1), floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      floor.name = 'floor-uji';
+      scene.add(floor);
+
+      // --- Bola PBR utama ---
+      const sphereMat = new THREE.MeshStandardMaterial({
+        color: 0xd94e24,
+        metalness: 0.62,
+        roughness: 0.22,
+        emissiveMap: createCanvasTexture(128, drawEmissiveBand),
+        emissive: 0xff8a3d,
+        emissiveIntensity: 0.35
+      });
+      const sphere = new THREE.Mesh(new THREE.SphereGeometry(1.1, 72, 48), sphereMat);
+      sphere.position.set(0, 1.25, 0);
+      sphere.castShadow = true;
+      sphere.receiveShadow = true;
+      sphere.name = 'bola-pbr';
+      scene.add(sphere);
+      this.spinner = sphere;
+
+      // --- Balok uji untuk melihat bayangan jatuh ---
+      const crateMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 0.85, metalness: 0.1 });
+      const crateGeo = new THREE.BoxGeometry(0.6, 0.6, 0.6);
+      for (let i = 0; i < 8; i++) {
+        const crate = new THREE.Mesh(crateGeo, crateMat);
+        const angle = (i / 8) * Math.PI * 2;
+        const radius = 3.1;
+        crate.position.set(Math.cos(angle) * radius, 0.3, Math.sin(angle) * radius);
+        crate.rotation.y = angle * 1.7;
+        crate.castShadow = true;
+        crate.receiveShadow = true;
+        scene.add(crate);
+      }
+
+      // --- Lampu dasar ---
+      scene.add(new THREE.HemisphereLight(0xffd9b0, 0x2a1a12, 1.05));
+
+      const key = new THREE.DirectionalLight(0xfff1d6, 3.1);
+      key.position.set(7, 10, 5);
+      key.castShadow = true;
+      key.shadow.mapSize.set(this.preset.shadowMapSize, this.preset.shadowMapSize);
+      key.shadow.camera.near = 1;
+      key.shadow.camera.far = 42;
+      key.shadow.camera.left = -13;
+      key.shadow.camera.right = 13;
+      key.shadow.camera.top = 13;
+      key.shadow.camera.bottom = -13;
+      key.shadow.bias = -0.0009;
+      key.shadow.camera.updateProjectionMatrix();
+      scene.add(key);
+
+      const rim = new THREE.PointLight(0xff7a1a, 22, 26, 2);
+      rim.position.set(-4.5, 2.6, -3.2);
+      scene.add(rim);
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+        camera.updateProjectionMatrix();
+      });
+    }
+
+    /* -------------------- PRE-KOMPILASI SHADER (compileAsync) -------------------- */
+    async precompileShaders() {
+      try {
+        await this.rm.compileAsync(this.scene, this.camera);
+      } catch (err) {
+        console.warn(`[GameApp] compileAsync dilewati: ${err.message}`);
+      }
+      try {
+        this.rm.renderer.render(this.scene, this.camera);
+      } catch (err) {
+        console.warn(`[GameApp] render pemanasan dilewati: ${err.message}`);
+      }
+    }
+
+    /* ------------------------------ UI HOOKS ------------------------------ */
+    attachUIHooks() {
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'd' || e.key === 'D') {
+          const enabled = this.rm.toggleDynamicResolution();
+          if (!enabled) this.rm.setResolutionScale(1);
+          this.updateHud();
+          console.info(`[DengkulMentokGP] Dynamic resolution: ${enabled ? 'ON' : 'OFF'}`);
+        }
+        if (e.key === 'g' || e.key === 'G') {
+          this.switchScene(this.sceneName === 'gallery' ? 'test' : 'gallery');
+        }
+        // Y = siklus cuaca cepat (R sekarang dipakai reset posisi di Fase 8)
+        if (e.key === 'y' || e.key === 'Y') {
+          const order = ['cerah', 'mendung', 'gerimis'];
+          const cur = this.sky ? this.sky.weatherName : 'cerah';
+          const next = order[(order.indexOf(cur) + 1) % order.length];
+          this.setWeather(next);
+          const tb = document.querySelector('[data-weather]');
+          if (tb) {
+            document.querySelectorAll('[data-weather]').forEach((b) => {
+              b.classList.toggle('is-active', b.dataset.weather === next);
+            });
+          }
+        }
+        // Tahan V = simulasi kecepatan tinggi untuk menguji motion blur.
+        if ((e.key === 'v' || e.key === 'V') && this.postfx) this.postfx.setVelocity(1);
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if ((e.key === 'v' || e.key === 'V') && this.postfx) this.postfx.setVelocity(0);
+      });
+
+      const toolbar = document.getElementById('toolbar');
+      if (toolbar) {
+        toolbar.addEventListener('click', (e) => {
+          const btn = e.target.closest ? e.target.closest('button') : null;
+          if (!btn) return;
+          const group = btn.parentElement;
+          if (group) {
+            for (const sib of group.querySelectorAll('button')) sib.classList.remove('is-active');
+          }
+          btn.classList.add('is-active');
+
+          if (btn.dataset.scene) this.switchScene(btn.dataset.scene);
+          else if (btn.dataset.preset) this.applyPreset(btn.dataset.preset);
+          else if (btn.dataset.hotspot) this.gotoHotspot(btn.dataset.hotspot);
+          else if (btn.id === 'tb-race-start') { if (this.race) this.race.startRace(3); }
+          else if (btn.id === 'tb-race-stop') { if (this.race) this.race.stopRace(); }
+          else if (btn.id === 'tb-cam') { if (this.game) this.game.cycleCamera(); }
+          else if (btn.id === 'tb-photo') { if (this.game) this.game.togglePhoto(); }
+          else if (btn.dataset.sky) this.setSkyPreset(btn.dataset.sky);
+          else if (btn.dataset.weather) this.setWeather(btn.dataset.weather);
+          else if (btn.id === 'tb-auto-hour') {
+            const on = !(this.sky && this.sky.auto);
+            if (this.sky) this.sky.setAuto(on);
+            btn.classList.toggle('is-active', on);
+            this.setStatus(on ? 'Siklus waktu otomatis: ON' : 'Siklus waktu otomatis: OFF');
+          }
+        });
+      }
+
+      const hourSlider = document.getElementById('tb-hour');
+      if (hourSlider) {
+        hourSlider.addEventListener('input', () => {
+          const h = parseFloat(hourSlider.value);
+          this.setSkyHour(h, true);
+          const label = document.getElementById('tb-hour-label');
+          if (label) {
+            const hh = Math.floor(h);
+            const mm = Math.floor((h - hh) * 60);
+            label.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+          }
+        });
+      }
+    }
+
+    /* --------------------------------- LOOP --------------------------------- */
+    frame() {
+      const now = performance.now();
+      if (this._lastTime === 0) this._lastTime = now;
+      const dt = Math.min((now - this._lastTime) / 1000, Config.MAX_DELTA);
+      this._lastTime = now;
+      this._elapsed += dt;
+      this.rm.tick(dt);
+      if (this.sceneName === 'village' && this.village) {
+        if (this.game) {
+          if (this.game.frozen) {
+            // Photo Mode: dunia beku, kamera bebas (flycam) tetap jalan
+            if (this.flycam) this.flycam.update(dt);
+            // auto-focus DOF ke sepeda
+            if (this.postfx && this.postfx.dofStrength > 0) {
+              const d = this.camera.position.distanceTo(this.village.playerRig.group.position);
+              this.postfx.setDof(this.postfx.dofStrength, d);
+            }
+          } else if (this.ui && this.ui.menuOpen) {
+            // Menu utama: dunia tetap hidup (NPC, ayam, angin), kamera diorama
+            this.village.update(dt, this.camera);
+          } else if (this.ui && this.ui.paused) {
+            // Jeda: gameplay dibekukan, UI & musik tetap jalan
+          } else {
+            this.race.tick(dt);
+            if (this.multiplayer && this.multiplayer.active) this.multiplayer.updateAll(dt, this._elapsed);
+            else this.game.update(dt, this._elapsed);
+            this.village.update(dt, this.camera);
+            this.race.update(dt, this._elapsed);
+          }
+          // Fase 9: UI + audio 3D
+          if (this.ui) this.ui.update(dt);
+          if (this.audio) {
+            const rig = this.village.playerRig;
+            const near = this.village._nearest(this.game.pos.x, this.game.pos.z, 12);
+            this.audio.setNight(this.village.night || 0);
+            this.audio.setWeather(this.sky ? this.sky.weatherName : 'cerah');
+            this.audio.update(dt, {
+              speed: this.game.speed,
+              boosting: this.game.boostT > 0,
+              zone: near && near.sample ? near.sample.zone : 'aspal'
+            });
+            void rig;
+          }
+        } else {
+          if (this.flycam) this.flycam.update(dt);
+          this.village.update(dt, this.camera);
+        }
+      } else if (this.sceneName === 'gallery' && this.gallery) {
+        this.gallery.update(dt);
+      } else {
+        this.animate(dt);
+      }
+      if (this.sky) this.sky.update(dt, this.camera);
+
+      if (this.multiplayer && this.multiplayer.active && this.sceneName === 'village') {
+        this.renderSplit();
+      } else if (this.postfx) {
+        this.postfx.resize();
+        this.postfx.render(this.scene, this.camera, dt);
+        if (this.postfx.lastSceneStats) this._lastSceneStats = this.postfx.lastSceneStats;
+      } else {
+        this.rm.renderer.render(this.scene, this.camera);
+        const inf = this.rm.renderer.info;
+        this._lastSceneStats = { calls: inf ? inf.render.calls : 0, triangles: inf ? inf.render.triangles : 0 };
+      }
+
+      this._hudTimer += dt;
+      if (this._hudTimer >= 0.25) {
+        this._hudTimer = 0;
+        this.updateHud();
+      }
+    }
+
+    animate(dt) {
+      if (this.spinner) {
+        this.spinner.rotation.y += dt * 0.55;
+        this.spinner.rotation.x = Math.sin(this._elapsed * 0.6) * 0.12;
+        this.spinner.position.y = 1.25 + Math.sin(this._elapsed * 1.3) * 0.08;
+      }
+      const cam = this.camera;
+      cam.position.x = Math.sin(this._elapsed * 0.28) * 1.35;
+      cam.position.y = 3.05 + Math.sin(this._elapsed * 0.42) * 0.22;
+      cam.lookAt(0, 0.95, 0);
+    }
+
+    /* --------------------------------- HUD --------------------------------- */
+    updateHud() {
+      const fps = this.rm ? this.rm.fps : 0;
+      const h = this._hud;
+
+      h.renderer.textContent = this.backendLabel();
+      h.renderer.className = 'v ' + (this.rm && this.rm.isWebGPU ? 'good' : '');
+
+      h.fps.textContent = fps > 0 ? fps.toFixed(0) : '-';
+      h.fps.className = 'v ' + (fps > 0 && fps < 30 ? 'bad' : fps >= 55 ? 'good' : '');
+
+      const scale = this.rm ? this.rm.resolutionScale : 1;
+      const dpr = this.rm ? this.rm._basePixelRatio : 1;
+      h.res.textContent = `${scale.toFixed(2)}x (dpr ${dpr.toFixed(2)})`;
+      h.res.className = 'v ' + (scale < 0.999 ? 'bad' : '');
+
+      h.preset.textContent = this.preset.label;
+      h.assets.textContent = this.assets ? this.assets.summary() : '-';
+      if (h.postfx) h.postfx.textContent = this.postfx ? `${this.postfx.mode}${this.postfx.active ? '' : ' (off)'}` : '-';
+      if (h.texres) h.texres.textContent = this.pbr ? `${this.pbr.resolution}px - ${this.pbr.stats.built} set` : '-';
+      if (h.tod) {
+        if (this.sky) {
+          const label = TIME_OF_DAY[this.timeOfDay] ? TIME_OF_DAY[this.timeOfDay].label : '-';
+          h.tod.textContent = `${this.sky.hourString()} ${label} ${this.sky.weatherName}${this.sky.auto ? ' auto' : ''}`;
+          const slider = document.getElementById('tb-hour');
+          if (slider && document.activeElement !== slider) slider.value = String(this.sky.hour.toFixed(2));
+          const hl = document.getElementById('tb-hour-label');
+          if (hl && document.activeElement !== slider) hl.textContent = this.sky.hourString();
+        } else {
+          h.tod.textContent = '-';
+        }
+      }
+    }
+
+    /* --------------------- FASE 11: SPLIT-SCREEN RENDER --------------------- */
+    renderSplit() {
+      const r = this.rm && this.rm.renderer;
+      const mp = this.multiplayer;
+      if (!r || !mp || mp.players.length < 2) return;
+      const w = Math.max(1, window.innerWidth);
+      const h = Math.max(1, window.innerHeight);
+      const n = mp.players.length;
+      const rects = [];
+      if (n >= 3) {
+        // grid 2x2 — koordinat WebGL origin kiri-bawah (baris 0 atas, baris 1 bawah)
+        for (let i = 0; i < n; i++) {
+          const col = i % 2, row = Math.floor(i / 2);
+          rects.push({ x: col * w / 2, y: (1 - row) * (h / 2), w: w / 2, h: h / 2 });
+        }
+      } else if (mp.orientation === 'horizontal') {
+        rects.push({ x: 0, y: h / 2, w, h: h / 2 });
+        rects.push({ x: 0, y: 0, w, h: h / 2 });
+      } else {
+        rects.push({ x: 0, y: 0, w: w / 2, h });
+        rects.push({ x: w / 2, y: 0, w: w / 2, h });
+      }
+      try {
+        r.setRenderTarget ? r.setRenderTarget(null) : null;
+        r.setScissorTest(true);
+        for (let i = 0; i < n; i++) {
+          const p = mp.players[i];
+          const rect = rects[i];
+          const cam = p.camera;
+          cam.aspect = rect.w / Math.max(1, rect.h);
+          cam.updateProjectionMatrix();
+          r.setViewport(rect.x, rect.y, rect.w, rect.h);
+          r.setScissor(rect.x, rect.y, rect.w, rect.h);
+          r.render(this.scene, cam);
+        }
+      } catch (err) {
+        // fallback bila backend tidak mendukung scissor
+        try { r.render(this.scene, this.camera); } catch (e) { /* ignore */ }
+      } finally {
+        try { r.setScissorTest(false); r.setViewport(0, 0, w, h); } catch (e) { /* ignore */ }
+      }
+    }
+
+    applySplitOptimization(count) {
+      const rm = this.rm;
+      if (!rm) return;
+      const npc = this.village && this.village.npcManager;
+      if (count > 1) {
+        if (!this._splitPrev) {
+          this._splitPrev = { scale: rm.resolutionScale, dyn: rm.dynamicResEnabled, shadow: [] };
+          if (this.scene) this.scene.traverse((o) => {
+            if (o.isDirectionalLight && o.shadow) {
+              this._splitPrev.shadow.push({ light: o, w: o.shadow.mapSize.x, h: o.shadow.mapSize.y });
+              const size = count >= 3 ? 512 : 768;
+              if (o.shadow.mapSize.x > size) {
+                o.shadow.mapSize.set(size, size);
+                if (o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; }
+              }
+            }
+          });
+        }
+        rm.dynamicResEnabled = true;
+        rm.setResolutionScale(Math.min(rm.resolutionScale, count >= 3 ? 0.7 : 0.82));
+        if (npc) {
+          if (!this._baseNpcLod) this._baseNpcLod = npc.lodDist || 45;
+          npc.lodDist = this._baseNpcLod * (count >= 3 ? 0.55 : 0.72);
+        }
+      } else if (this._splitPrev) {
+        rm.setResolutionScale(this._splitPrev.scale);
+        rm.dynamicResEnabled = this._splitPrev.dyn;
+        for (const s of this._splitPrev.shadow) {
+          s.light.shadow.mapSize.set(s.w, s.h);
+          if (s.light.shadow.map) { s.light.shadow.map.dispose(); s.light.shadow.map = null; }
+        }
+        if (npc && this._baseNpcLod) npc.lodDist = this._baseNpcLod;
+        this._splitPrev = null;
+      }
+    }
+
+    /* -------------------------------- DISPOSE -------------------------------- */
+    dispose() {
+      if (this.multiplayer) { this.multiplayer.dispose(); this.multiplayer = null; }
+      if (this.flycam) this.flycam.dispose();
+      if (this.village) this.village.dispose();
+      if (this.gallery) this.gallery.dispose();
+      if (this.sky) this.sky.dispose();
+      if (this.postfx) this.postfx.dispose();
+      if (this.library) this.library.dispose();
+      if (this.pbr) this.pbr.dispose();
+      if (this.rm) this.rm.dispose();
+      if (this.scene) objectDisposer.disposeObject(this.scene);
+      if (this.assets) this.assets.disposeAll();
+    }
+  }
+
+  /* ============================================================================
+     BOOTSTRAP
+     - ?mode=controller → hanya UI gamepad HP; TIDAK membangun scene 3D.
+     - selain itu → GameApp normal (mode=phone mengaktifkan kontrol sentuh).
+     ============================================================================ */
+  const _bootParams = new URLSearchParams(location.search);
+  if (_bootParams.get('mode') === 'controller') {
+    const phone = new PhoneControllerUI({
+      room: (_bootParams.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6),
+      relayBase: Config.WS_RELAY_URL
+    });
+    phone.mount();
+    window.__DMGP_PHONE__ = phone;
+    console.info('[DengkulMentokGP] Mode Controller HP aktif — room', phone.room);
+  } else {
+    const app = new GameApp();
+    window.addEventListener('error', (event) => {
+      app.loading.showError(`Error: ${event.message || 'tidak diketahui'}`);
+    });
+    window.addEventListener('unhandledrejection', (event) => {
+      const reason = event.reason && event.reason.message ? event.reason.message : String(event.reason);
+      app.loading.showError(`Error: ${reason}`);
+    });
+
+    app.boot().catch((err) => {
+      console.error('[DengkulMentokGP] Boot gagal:', err);
+      app.loading.showError(`Boot gagal: ${err.message}`);
+    });
+  }
+  </script>
+</body>
+</html>
+
+

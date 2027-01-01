@@ -1,0 +1,28 @@
+# Dengkul Mentok GP — Cloudflare Worker + Durable Objects + R2 (Fase 10)
+# Deploy:  npx wrangler deploy
+# Dev:     npx wrangler dev
+
+name = "dengkul-mentok-gp-relay"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+workers_dev = true
+
+# Durable Object: 1 room relay WebSocket = 1 instance RaceRoomDO
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "RaceRoomDO"
+
+[[migrations]]
+tag = "v1"
+new_classes = ["RaceRoomDO"]
+
+# R2 bucket untuk aset opsional (.glb, KTX2/PNG 4K, MP3/OGG, manifest.json)
+# Buat dulu:  npx wrangler r2 bucket create dengkul-mentok-gp-assets
+[[r2_buckets]]
+binding = "ASSETS_BUCKET"
+bucket_name = "dengkul-mentok-gp-assets"
+
+[vars]
+# Isi origin Cloudflare Pages/domain sendiri, pisahkan koma. Kosong = izinkan semua (dev).
+ALLOWED_ORIGINS = ""
+ROOM_MAX_CLIENTS = "8"
