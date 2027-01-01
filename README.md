@@ -40,8 +40,8 @@ skala resolusi, InstancedMesh, NPC aktif, koordinat, kecepatan, zona.
 ## Deploy
 
 - **Statis**: push ke GitHub → Cloudflare Pages (output root, build command kosong).
-- **Backend opsional**: lihat `worker/wrangler.toml`, `worker/src/index.ts`, dan
-  `docs/FASE10-VERIFIKASI.md` untuk langkah Durable Objects + R2 via Wrangler CLI.
+- **Backend opsional**: ikuti panduan langkah-demi-langkah di
+  [`docs/TUTORIAL-CLOUDFLARE.md`](docs/TUTORIAL-CLOUDFLARE.md) (Pages + Durable Objects + R2).
 - Isi `Config.WS_RELAY_URL` (relay HP) dan opsional `Config.R2_BASE_URL` +
   `Config.USE_R2_ASSETS = true` (aset .glb / KTX2 / MP3 dari R2).
 
