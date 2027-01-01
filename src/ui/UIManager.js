@@ -1461,10 +1461,11 @@ export class UIManager {
     }
     // dynamic resolution
     if (app.rm && 'dynamicResEnabled' in app.rm) app.rm.dynamicResEnabled = !!s.dynRes;
-    // bayangan
+    // bayangan (preset Low = mode performa → bayangan real-time dipaksa mati)
     if (app.rm && app.rm.renderer && app.rm.renderer.shadowMap) {
       const sm = app.rm.renderer.shadowMap;
-      const next = !!s.shadows;
+      const lowPreset = app.preset && app.preset.key === 'low';
+      const next = !!s.shadows && !lowPreset;
       if (sm.enabled !== next) {
         sm.enabled = next;
         sm.needsUpdate = true;
