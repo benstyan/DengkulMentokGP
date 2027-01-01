@@ -167,25 +167,28 @@ const press = async (id) => ctrl.ev(`(() => { const b = document.getElementById(
 const release = async (id) => ctrl.ev(`(() => { const b = document.getElementById(${JSON.stringify(id)});
   b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 })); return true; })()`);
 
+const cid = await ctrl.ev(`window.__DMGP_PHONE__.clientId`);
+const mySlot = await host.ev(`(() => { const a = window.__DENGKUL__; const c = a.qr.clients.get(${JSON.stringify(cid)}); return c ? c.slot : 0; })()`);
+console.log('slot HP', mySlot);
 await press('pp-gas'); await sleep(900);
 await press('pp-left'); await sleep(900);
 console.log('GAS+SETIR', await host.ev(`(() => { const a = window.__DENGKUL__;
-  const g = a.multiplayer.players[1] ? a.multiplayer.players[1].game : a.game;
-  return JSON.stringify({ slot: a.multiplayer.players[1] ? 1 : 0,
+  const g = a.multiplayer.players[${mySlot}] ? a.multiplayer.players[${mySlot}].game : a.game;
+  return JSON.stringify({ slot: ${mySlot},
     throttle: +(g.external.throttle || 0).toFixed(2), steer: +(g.external.steer || 0).toFixed(2) }); })()`));
 await release('pp-left'); await sleep(700);
 console.log('LEPAS SETIR', await host.ev(`(() => { const a = window.__DENGKUL__;
-  const g = a.multiplayer.players[1] ? a.multiplayer.players[1].game : a.game;
+  const g = a.multiplayer.players[${mySlot}] ? a.multiplayer.players[${mySlot}].game : a.game;
   return JSON.stringify({ steer: +(g.external.steer || 0).toFixed(2), throttle: +(g.external.throttle || 0).toFixed(2) }); })()`));
 await release('pp-gas'); await sleep(500);
 
 // aksi: klakson, kamera, jeda
-const camBefore = await host.ev(`(() => { const a = window.__DENGKUL__; const g = a.multiplayer.players[1] ? a.multiplayer.players[1].game : a.game; return g.camMode; })()`);
+const camBefore = await host.ev(`(() => { const a = window.__DENGKUL__; const g = a.multiplayer.players[${mySlot}] ? a.multiplayer.players[${mySlot}].game : a.game; return g.camMode; })()`);
 await press('pp-horn'); await release('pp-horn');
 await press('pp-camera'); await release('pp-camera');
 await sleep(700);
 console.log('HORN+CAM', await host.ev(`(() => { const a = window.__DENGKUL__;
-  const g = a.multiplayer.players[1] ? a.multiplayer.players[1].game : a.game;
+  const g = a.multiplayer.players[${mySlot}] ? a.multiplayer.players[${mySlot}].game : a.game;
   return JSON.stringify({ bell: !!a.audio._lastEvt.bell, hornT: +g.hornT.toFixed(2),
     camBefore: ${JSON.stringify(camBefore)}, camAfter: g.camMode }); })()`));
 

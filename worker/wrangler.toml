@@ -2,7 +2,7 @@
 # Deploy:  npx wrangler deploy
 # Dev:     npx wrangler dev
 
-name = "dengkul-mentok-gp-relay"
+name = "dengkulmentokgp"
 main = "src/index.ts"
 compatibility_date = "2026-01-01"
 workers_dev = true
@@ -14,7 +14,7 @@ class_name = "RaceRoomDO"
 
 [[migrations]]
 tag = "v1"
-new_classes = ["RaceRoomDO"]
+new_sqlite_classes = ["RaceRoomDO"]
 
 # R2 bucket untuk aset opsional (.glb, KTX2/PNG 4K, MP3/OGG, manifest.json)
 # Buat dulu:  npx wrangler r2 bucket create dengkul-mentok-gp-assets

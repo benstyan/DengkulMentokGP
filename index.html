@@ -493,11 +493,11 @@
     VERSION: '0.1.0-phase1',
 
     // --- Cloudflare R2 (opsional, aktifkan di Fase lanjut) ---
-    R2_BASE_URL: '',          // contoh: 'https://assets.dengkulmentokgp.pages.dev'
-    USE_R2_ASSETS: false,     // false => semua aset dibuat prosedural (zero network)
+    R2_BASE_URL: 'https://dengkulmentokgp.stack-studio.workers.dev/assets',
+    USE_R2_ASSETS: true,      // manifest R2 kosong → fallback prosedural otomatis
 
     // --- Cloudflare Durable Objects WebSocket relay (multiplayer, fase lanjut) ---
-    WS_RELAY_URL: '',         // Fase 10: isi wss://<worker>.workers.dev → relay Durable Objects; kosong = BroadcastChannel lokal
+    WS_RELAY_URL: 'wss://dengkulmentokgp.stack-studio.workers.dev', // relay Durable Objects (HP QR lintas jaringan)
 
     // --- Renderer ---
     MAX_DELTA: 1 / 20,        // clamp delta supaya fisika tidak meledak saat tab pause
